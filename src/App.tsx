@@ -4,6 +4,7 @@ import {
   AspectRatioMode,
   CaptionCue,
   CaptionStyleConfig,
+  ExportFps,
   MAX_VIDEO_DURATION_SEC,
   ProjectMedia,
   SpeechModelId,
@@ -34,7 +35,7 @@ import {
   normalizeWhisperChunks,
   reconcileTranscriptWithScript,
 } from './utils/transcriptReconciler';
-import { STYLE_PRESETS } from './utils/captionRenderer';
+import { STYLE_PRESETS } from './utils/captionPresets';
 import { HeaderBar, InfoModalTab } from './components/HeaderBar';
 import { MediaScriptPanel } from './components/MediaScriptPanel';
 import { VideoStage } from './components/VideoStage';
@@ -58,9 +59,16 @@ export default function App() {
   const [showSafeZone, setShowSafeZone] = useState(false);
 
   const [currentTime, setCurrentTime] = useState(0);
+  const [seekRequest, setSeekRequest] = useState<{
+    timeSec: number;
+    seq: number;
+  }>({ timeSec: 0, seq: 0 });
   const [isPlaying, setIsPlaying] = useState(false);
   const [playbackRate, setPlaybackRate] = useState(1);
+  const [volume, setVolume] = useState(1);
   const [isMuted, setIsMuted] = useState(false);
+  const [isLooping, setIsLooping] = useState(false);
+  const [previewFps, setPreviewFps] = useState<ExportFps>(30);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -77,7 +85,6 @@ export default function App() {
 
   const workerRef = useRef<Worker | null>(null);
 
-  // Track object URLs to revoke cleanly when replaced
   const urlsRef = useRef<{ videoUrl?: string | null; audioUrl?: string | null }>(
     {}
   );
@@ -101,7 +108,6 @@ export default function App() {
     };
   }, [revokePreviousUrls]);
 
-  // Run hybrid alignment (uses free Whisper word timestamps if available, else pure DSP VAD)
   const runAlignment = useCallback(
     (
       targetMedia: ProjectMedia | null,
@@ -151,6 +157,7 @@ export default function App() {
     setErrorMessage(null);
     setIsPlaying(false);
     setCurrentTime(0);
+    setSeekRequest((prev) => ({ timeSec: 0, seq: prev.seq + 1 }));
     revokePreviousUrls(false);
 
     const { media: sampleMedia, script } = buildSampleProject(options);
@@ -177,6 +184,7 @@ export default function App() {
       setErrorMessage(null);
       setIsPlaying(false);
       setCurrentTime(0);
+      setSeekRequest((prev) => ({ timeSec: 0, seq: prev.seq + 1 }));
       setIsAnalyzing(true);
 
       const videoUrl = URL.createObjectURL(file);
@@ -246,6 +254,7 @@ export default function App() {
       setErrorMessage(null);
       setIsPlaying(false);
       setCurrentTime(0);
+      setSeekRequest((prev) => ({ timeSec: 0, seq: prev.seq + 1 }));
       setIsAnalyzing(true);
 
       const audioUrl = URL.createObjectURL(file);
@@ -260,30 +269,31 @@ export default function App() {
         }
         urlsRef.current.audioUrl = audioUrl;
 
-        const newMedia: ProjectMedia = media && !media.isSample
-          ? {
-              ...media,
-              audioUrl,
-              pcm16k: audioAnalysis.pcm16k,
-              waveformPeaks: audioAnalysis.waveformPeaks,
-              envelope: audioAnalysis.envelope,
-              speechSegments: audioAnalysis.speechSegments,
-              transcriptChunks: undefined,
-            }
-          : {
-              id: `aud-${Date.now()}`,
-              name: file.name,
-              videoUrl: null,
-              audioUrl,
-              durationSec: audioAnalysis.durationSec,
-              width: 1280,
-              height: 720,
-              isSample: false,
-              pcm16k: audioAnalysis.pcm16k,
-              waveformPeaks: audioAnalysis.waveformPeaks,
-              envelope: audioAnalysis.envelope,
-              speechSegments: audioAnalysis.speechSegments,
-            };
+        const newMedia: ProjectMedia =
+          media && !media.isSample
+            ? {
+                ...media,
+                audioUrl,
+                pcm16k: audioAnalysis.pcm16k,
+                waveformPeaks: audioAnalysis.waveformPeaks,
+                envelope: audioAnalysis.envelope,
+                speechSegments: audioAnalysis.speechSegments,
+                transcriptChunks: undefined,
+              }
+            : {
+                id: `aud-${Date.now()}`,
+                name: file.name,
+                videoUrl: null,
+                audioUrl,
+                durationSec: audioAnalysis.durationSec,
+                width: 1280,
+                height: 720,
+                isSample: false,
+                pcm16k: audioAnalysis.pcm16k,
+                waveformPeaks: audioAnalysis.waveformPeaks,
+                envelope: audioAnalysis.envelope,
+                speechSegments: audioAnalysis.speechSegments,
+              };
 
         setMedia(newMedia);
         setTranscriptionState({ status: 'idle', progress: 0 });
@@ -357,7 +367,8 @@ export default function App() {
       const trimStart = Math.max(0, options.trimStartSec || 0);
       const trimEnd = Math.min(
         media.durationSec,
-        options.trimEndSec ?? Math.min(media.durationSec, trimStart + MAX_VIDEO_DURATION_SEC)
+        options.trimEndSec ??
+          Math.min(media.durationSec, trimStart + MAX_VIDEO_DURATION_SEC)
       );
       const sIdx = Math.floor(trimStart * 16000);
       const eIdx = Math.min(media.pcm16k.length, Math.ceil(trimEnd * 16000));
@@ -473,29 +484,49 @@ export default function App() {
     );
     setCues(built);
     setSelectedCueId(built[0]?.id ?? null);
-  }, [media, options.maxCharsPerCue, options.maxWordsPerCue, scriptText, tapMarkers]);
+  }, [
+    media,
+    options.maxCharsPerCue,
+    options.maxWordsPerCue,
+    scriptText,
+    tapMarkers,
+  ]);
 
   const handleSeek = useCallback(
     (t: number) => {
       const max = media?.durationSec ?? 0;
-      setCurrentTime(Math.max(0, Math.min(max, t)));
+      const clamped = Math.max(0, Math.min(max, t));
+      setCurrentTime(clamped);
+      setSeekRequest((prev) => ({ timeSec: clamped, seq: prev.seq + 1 }));
     },
     [media]
   );
 
-  const handleTogglePlay = useCallback(() => {
-    if (!media) return;
-    setIsPlaying((prev) => {
-      if (!prev && currentTime >= media.durationSec - 0.05) {
-        setCurrentTime(0);
-      }
-      return !prev;
-    });
-  }, [currentTime, media]);
-
   const handleEnded = useCallback(() => {
     setIsPlaying(false);
   }, []);
+
+  const handleAddCue = useCallback(() => {
+    if (!media) return;
+    const start = Math.max(0, Math.min(media.durationSec - 0.5, currentTime));
+    const end = Math.min(media.durationSec, start + 1.8);
+    const newCueRaw: CaptionCue = {
+      id: `cue-manual-${Date.now()}`,
+      index: cues.length + 1,
+      text: 'New caption text',
+      start: Number(start.toFixed(3)),
+      end: Number(end.toFixed(3)),
+      words: [],
+    };
+    const newCue = recomputeCueWords(newCueRaw);
+    const nextList = [...cues, newCue]
+      .sort((a, b) => a.start - b.start)
+      .map((c, idx) => ({ ...c, index: idx + 1 }));
+    setCues(nextList);
+    setSelectedCueId(newCue.id);
+    setCurrentTime(newCue.start);
+    setSeekRequest((prev) => ({ timeSec: newCue.start, seq: prev.seq + 1 }));
+  }, [cues, currentTime, media]);
 
   const handleUpdateCueBounds = useCallback(
     (cueId: string, startSec: number, endSec: number) => {
@@ -514,7 +545,6 @@ export default function App() {
     []
   );
 
-  // Global keyboard shortcuts (ignored when typing in inputs/textareas)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -534,13 +564,18 @@ export default function App() {
 
       if (e.code === 'Space' && media) {
         e.preventDefault();
-        handleTogglePlay();
+        if (!isPlaying && currentTime >= media.durationSec - 0.05) {
+          handleSeek(0);
+        }
+        setIsPlaying(!isPlaying);
       } else if (e.key === 'ArrowLeft' && media) {
         e.preventDefault();
-        handleSeek(currentTime - 1);
+        const delta = e.shiftKey ? 1 / previewFps : 1;
+        handleSeek(currentTime - delta);
       } else if (e.key === 'ArrowRight' && media) {
         e.preventDefault();
-        handleSeek(currentTime + 1);
+        const delta = e.shiftKey ? 1 / previewFps : 1;
+        handleSeek(currentTime + delta);
       } else if (
         (e.key === 'm' || e.key === 'M') &&
         syncMode === 'tap' &&
@@ -557,8 +592,9 @@ export default function App() {
     currentTime,
     handleSeek,
     handleStampTapMarker,
-    handleTogglePlay,
+    isPlaying,
     media,
+    previewFps,
     syncMode,
   ]);
 
@@ -605,14 +641,24 @@ export default function App() {
             showSafeZone={showSafeZone}
             onToggleSafeZone={() => setShowSafeZone((s) => !s)}
             currentTime={currentTime}
+            seekRequest={seekRequest}
             isPlaying={isPlaying}
             playbackRate={playbackRate}
+            volume={volume}
             isMuted={isMuted}
+            isLooping={isLooping}
+            previewFps={previewFps}
             onTimeUpdate={setCurrentTime}
-            onTogglePlay={handleTogglePlay}
+            onPlayStateChange={setIsPlaying}
             onSeek={handleSeek}
             onPlaybackRateChange={setPlaybackRate}
+            onVolumeChange={(v) => {
+              setVolume(v);
+              if (v > 0 && isMuted) setIsMuted(false);
+            }}
             onToggleMute={() => setIsMuted((m) => !m)}
+            onToggleLoop={() => setIsLooping((l) => !l)}
+            onPreviewFpsChange={setPreviewFps}
             onEnded={handleEnded}
             onLoadSample={handleLoadSample}
           />
@@ -636,6 +682,7 @@ export default function App() {
           styleConfig={styleConfig}
           onSelectCue={setSelectedCueId}
           onSeek={handleSeek}
+          onAddCue={handleAddCue}
           onUpdateCueText={(id, text) =>
             setCues((prev) => updateCueText(prev, id, text))
           }
@@ -675,6 +722,7 @@ export default function App() {
         cues={cues}
         styleConfig={styleConfig}
         aspectMode={aspectMode}
+        defaultFps={previewFps}
       />
 
       <InfoModal tab={infoModal} onClose={() => setInfoModal(null)} />

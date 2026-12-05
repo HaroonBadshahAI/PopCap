@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ZoomIn, ZoomOut } from 'lucide-react';
+import { Maximize2, ZoomIn, ZoomOut } from 'lucide-react';
 import { CaptionCue, ProjectMedia } from '../types/caption';
 import { formatTimecode } from '../utils/alignmentEngine';
 
@@ -180,7 +180,7 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
   return (
     <section
       aria-label="Waveform and caption timeline"
-      className="h-[195px] shrink-0 border-t border-[#222733] bg-[#0F1219] flex flex-col"
+      className="h-[192px] shrink-0 border-t border-[#222733] bg-[#0F1219] flex flex-col"
     >
       {/* Timeline Toolbar */}
       <div className="h-9 px-4 border-b border-[#1E232E] flex items-center justify-between gap-4 shrink-0">
@@ -193,7 +193,19 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
           )}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
+          {zoom > 1 && (
+            <button
+              type="button"
+              onClick={() => setZoom(1)}
+              aria-label="Fit timeline to view"
+              title="Fit to view (1x)"
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] text-zinc-400 hover:text-zinc-100 hover:bg-[#1A1F2B] cursor-pointer"
+            >
+              <Maximize2 className="w-3 h-3" aria-hidden="true" />
+              Fit
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setZoom((z) => Math.max(1, Number((z - 0.5).toFixed(1))))}
@@ -258,7 +270,7 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
           </div>
 
           {/* Draggable Caption Track */}
-          <div className="h-[68px] bg-[#0D1017] relative px-0 py-2">
+          <div className="h-[66px] bg-[#0D1017] relative px-0 py-2">
             {cues.map((cue) => {
               const leftPct = (cue.start / durationSec) * 100;
               const widthPct = Math.max(

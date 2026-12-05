@@ -1,7 +1,12 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Player, PlayerRef } from '@remotion/player';
 import {
+  ChevronLeft,
+  ChevronRight,
+  Maximize2,
   Pause,
   Play,
+  Repeat,
   RotateCcw,
   RotateCw,
   Shield,
@@ -12,15 +17,12 @@ import {
   AspectRatioMode,
   CaptionCue,
   CaptionStyleConfig,
+  ExportFps,
   ProjectMedia,
 } from '../types/caption';
 import { formatTimecode } from '../utils/alignmentEngine';
-import {
-  getTargetDimensions,
-  renderCaptionOverlay,
-  renderSampleVideoScene,
-  renderVideoElementFrame,
-} from '../utils/captionRenderer';
+import { CaptionComposition } from '../remotion/CaptionComposition';
+import { getExportDimensions } from '../remotion/remotionBridge';
 
 interface VideoStageProps {
   media: ProjectMedia | null;
@@ -31,14 +33,21 @@ interface VideoStageProps {
   showSafeZone: boolean;
   onToggleSafeZone: () => void;
   currentTime: number;
+  seekRequest: { timeSec: number; seq: number };
   isPlaying: boolean;
   playbackRate: number;
+  volume: number;
   isMuted: boolean;
+  isLooping: boolean;
+  previewFps: ExportFps;
   onTimeUpdate: (timeSec: number) => void;
-  onTogglePlay: () => void;
+  onPlayStateChange: (playing: boolean) => void;
   onSeek: (timeSec: number) => void;
   onPlaybackRateChange: (rate: number) => void;
+  onVolumeChange: (volume: number) => void;
   onToggleMute: () => void;
+  onToggleLoop: () => void;
+  onPreviewFpsChange: (fps: ExportFps) => void;
   onEnded: () => void;
   onLoadSample: () => void;
 }
@@ -59,196 +68,171 @@ export const VideoStage: React.FC<VideoStageProps> = ({
   showSafeZone,
   onToggleSafeZone,
   currentTime,
+  seekRequest,
   isPlaying,
   playbackRate,
+  volume,
   isMuted,
+  isLooping,
+  previewFps,
   onTimeUpdate,
-  onTogglePlay,
+  onPlayStateChange,
   onSeek,
   onPlaybackRateChange,
+  onVolumeChange,
   onToggleMute,
+  onToggleLoop,
+  onPreviewFpsChange,
   onEnded,
   onLoadSample,
 }) => {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const audioRef = useRef<HTMLAudioElement>(null);
-
-  // Refs for stable 60fps canvas loop without recreating animation frames on every cue tweak
-  const stateRef = useRef({
-    media,
-    cues,
-    styleConfig,
-    aspectMode,
-    showSafeZone,
-    currentTime,
-    isPlaying,
-  });
-  stateRef.current = {
-    media,
-    cues,
-    styleConfig,
-    aspectMode,
-    showSafeZone,
-    currentTime,
-    isPlaying,
-  };
+  const playerRef = useRef<PlayerRef>(null);
+  const scrubberRef = useRef<HTMLDivElement>(null);
+  const [showFrames, setShowFrames] = useState(false);
+  const lastHandledSeekSeqRef = useRef<number>(seekRequest.seq);
 
   const activeCue = cues.find(
     (c) => currentTime >= c.start && currentTime <= c.end
   );
 
-  const lastUiSyncRef = useRef<number>(0);
+  const targetDims = useMemo(() => {
+    if (!media) return { width: 1280, height: 720 };
+    return getExportDimensions(media.width, media.height, aspectMode, '720p');
+  }, [aspectMode, media]);
 
-  // Sync play/pause & playbackRate onto native media elements
+  const durationInFrames = useMemo(() => {
+    if (!media) return 1;
+    return Math.max(1, Math.round(media.durationSec * previewFps));
+  }, [media, previewFps]);
+
+  const inputProps = useMemo(
+    () =>
+      media
+        ? {
+            media,
+            cues,
+            styleConfig,
+            showSafeZone,
+          }
+        : null,
+    [cues, media, showSafeZone, styleConfig]
+  );
+
+  // Attach Remotion Player event listeners
   useEffect(() => {
-    const vid = videoRef.current;
-    const aud = audioRef.current;
-    if (vid && media?.videoUrl) {
-      vid.playbackRate = playbackRate;
-      vid.muted = isMuted || Boolean(media.audioUrl && media.videoUrl !== media.audioUrl);
-      if (isPlaying) {
-        if (Math.abs(vid.currentTime - stateRef.current.currentTime) > 0.1) {
-          vid.currentTime = stateRef.current.currentTime;
-        }
-        void vid.play().catch(() => {});
-      } else {
-        vid.pause();
-      }
-    }
-    if (aud && media?.audioUrl) {
-      aud.playbackRate = playbackRate;
-      aud.muted = isMuted;
-      if (isPlaying) {
-        if (Math.abs(aud.currentTime - stateRef.current.currentTime) > 0.1) {
-          aud.currentTime = stateRef.current.currentTime;
-        }
-        void aud.play().catch(() => {});
-      } else {
-        aud.pause();
-      }
-    }
-  }, [isPlaying, playbackRate, isMuted, media]);
+    const player = playerRef.current;
+    if (!player || !media) return;
 
-  // Seek native media elements when user scrubs externally
-  useEffect(() => {
-    const vid = videoRef.current;
-    const aud = audioRef.current;
-    if (vid && media?.videoUrl && Math.abs(vid.currentTime - currentTime) > 0.1) {
-      vid.currentTime = currentTime;
-    }
-    if (aud && media?.audioUrl && Math.abs(aud.currentTime - currentTime) > 0.1) {
-      aud.currentTime = currentTime;
-    }
-  }, [currentTime, media]);
-
-  // Draw helper used both on-demand (paused) and at 60fps (playing)
-  useEffect(() => {
-    const drawSingleFrame = (activeTime: number) => {
-      const s = stateRef.current;
-      const canvas = canvasRef.current;
-      if (!canvas || !s.media) return;
-
-      const { width, height } = getTargetDimensions(
-        s.media.width,
-        s.media.height,
-        s.aspectMode
+    const onFrameUpdate = (e: { detail: { frame: number } }) => {
+      const nextTime = Math.min(
+        media.durationSec,
+        Math.max(0, e.detail.frame / previewFps)
       );
-      if (canvas.width !== width || canvas.height !== height) {
-        canvas.width = width;
-        canvas.height = height;
-      }
-
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-
-      const vid = videoRef.current;
-      if (s.media.isSample || !s.media.videoUrl || !vid) {
-        renderSampleVideoScene(
-          ctx,
-          width,
-          height,
-          activeTime,
-          s.media.durationSec
-        );
-      } else {
-        renderVideoElementFrame(ctx, vid, width, height);
-      }
-
-      renderCaptionOverlay(
-        ctx,
-        width,
-        height,
-        activeTime,
-        s.cues,
-        s.styleConfig,
-        s.showSafeZone
-      );
+      onTimeUpdate(nextTime);
     };
 
-    if (!isPlaying) {
-      drawSingleFrame(currentTime);
-      return;
-    }
-
-    let rafId = 0;
-    let lastTimestamp = performance.now();
-
-    const drawLoop = (now: number) => {
-      const dt = Math.min(0.1, (now - lastTimestamp) / 1000);
-      lastTimestamp = now;
-
-      const s = stateRef.current;
-      if (s.media) {
-        let activeTime = s.currentTime;
-        const vid = videoRef.current;
-        const aud = audioRef.current;
-
-        if (vid && s.media.videoUrl && !vid.paused) {
-          activeTime = vid.currentTime;
-        } else if (aud && s.media.audioUrl && !aud.paused) {
-          activeTime = aud.currentTime;
-        } else {
-          activeTime = s.currentTime + dt * playbackRate;
-        }
-
-        if (activeTime >= s.media.durationSec) {
-          activeTime = s.media.durationSec;
-          drawSingleFrame(activeTime);
-          onTimeUpdate(activeTime);
-          onEnded();
-          return;
-        }
-
-        if (Math.abs(activeTime - lastUiSyncRef.current) >= 0.04) {
-          lastUiSyncRef.current = activeTime;
-          onTimeUpdate(activeTime);
-        }
-
-        drawSingleFrame(activeTime);
+    const onPlayerPlay = () => onPlayStateChange(true);
+    const onPlayerPause = () => onPlayStateChange(false);
+    const onPlayerEnded = () => {
+      if (!isLooping) {
+        onEnded();
       }
-
-      rafId = requestAnimationFrame(drawLoop);
     };
 
-    rafId = requestAnimationFrame(drawLoop);
-    return () => cancelAnimationFrame(rafId);
+    player.addEventListener('frameupdate', onFrameUpdate);
+    player.addEventListener('play', onPlayerPlay);
+    player.addEventListener('pause', onPlayerPause);
+    player.addEventListener('ended', onPlayerEnded);
+
+    return () => {
+      player.removeEventListener('frameupdate', onFrameUpdate);
+      player.removeEventListener('play', onPlayerPlay);
+      player.removeEventListener('pause', onPlayerPause);
+      player.removeEventListener('ended', onPlayerEnded);
+    };
   }, [
-    isPlaying,
-    currentTime,
+    isLooping,
     media,
-    cues,
-    styleConfig,
-    aspectMode,
-    showSafeZone,
-    playbackRate,
-    onTimeUpdate,
     onEnded,
+    onPlayStateChange,
+    onTimeUpdate,
+    previewFps,
   ]);
 
-  const targetDims = media
-    ? getTargetDimensions(media.width, media.height, aspectMode)
-    : { width: 1280, height: 720 };
+  // Sync ONLY explicit external seeks (timeline click, cue jump, frame step, scrubber)
+  useEffect(() => {
+    const player = playerRef.current;
+    if (!player || !media) return;
+    if (lastHandledSeekSeqRef.current === seekRequest.seq) return;
+    lastHandledSeekSeqRef.current = seekRequest.seq;
+
+    const targetFrame = Math.min(
+      durationInFrames - 1,
+      Math.max(0, Math.round(seekRequest.timeSec * previewFps))
+    );
+    if (player.getCurrentFrame() !== targetFrame) {
+      player.seekTo(targetFrame);
+    }
+  }, [seekRequest, durationInFrames, media, previewFps]);
+
+  // Sync external play/pause toggle (e.g. Space shortcut) to Remotion Player
+  useEffect(() => {
+    const player = playerRef.current;
+    if (!player || !media) return;
+
+    if (isPlaying && !player.isPlaying()) {
+      player.play();
+    } else if (!isPlaying && player.isPlaying()) {
+      player.pause();
+    }
+  }, [isPlaying, media]);
+
+  // Sync volume & mute to Remotion Player
+  useEffect(() => {
+    const player = playerRef.current;
+    if (!player || !media) return;
+    const clampedVol = Math.max(0, Math.min(1, volume));
+    player.setVolume(clampedVol);
+    if (isMuted && !player.isMuted()) {
+      player.mute();
+    } else if (!isMuted && player.isMuted()) {
+      player.unmute();
+    }
+  }, [isMuted, media, volume]);
+
+  const handleTogglePlayClick = (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (!media || !playerRef.current) return;
+    if (!isPlaying && currentTime >= media.durationSec - 0.05) {
+      playerRef.current.seekTo(0);
+      onTimeUpdate(0);
+    }
+    playerRef.current.toggle(e);
+  };
+
+  const handleFrameStep = (deltaFrames: number) => {
+    if (!media) return;
+    if (isPlaying) {
+      playerRef.current?.pause();
+    }
+    const stepSec = deltaFrames / previewFps;
+    onSeek(Math.max(0, Math.min(media.durationSec, currentTime + stepSec)));
+  };
+
+  const handleScrub = (clientX: number) => {
+    if (!media || !scrubberRef.current) return;
+    const rect = scrubberRef.current.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    onSeek(Number((ratio * media.durationSec).toFixed(3)));
+  };
+
+  const currentFrameIdx = Math.min(
+    durationInFrames - 1,
+    Math.max(0, Math.round(currentTime * previewFps))
+  );
+  const progressPct =
+    media && media.durationSec > 0
+      ? Math.min(100, Math.max(0, (currentTime / media.durationSec) * 100))
+      : 0;
 
   return (
     <section
@@ -256,7 +240,7 @@ export const VideoStage: React.FC<VideoStageProps> = ({
       className="flex-1 min-h-0 flex flex-col bg-[#0B0D12]"
     >
       {/* Top Stage Controls */}
-      <div className="h-11 px-4 border-b border-[#202531] bg-[#0F1219] flex items-center justify-between gap-4 shrink-0">
+      <div className="min-h-11 px-3 sm:px-4 py-1.5 border-b border-[#202531] bg-[#0F1219] flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-1 p-0.5 rounded-md bg-[#0A0C10] border border-[#222733]">
           {ASPECT_OPTIONS.map((opt) => (
             <button
@@ -274,12 +258,26 @@ export const VideoStage: React.FC<VideoStageProps> = ({
           ))}
         </div>
 
-        <div className="flex items-center gap-3 min-w-0">
+        <div className="flex items-center gap-2 min-w-0">
           {activeCue && (
-            <span className="hidden xl:inline text-xs text-zinc-400 truncate max-w-[320px]">
+            <span className="hidden xl:inline text-xs text-zinc-400 truncate max-w-[280px]">
               Cue #{activeCue.index} · {activeCue.text}
             </span>
           )}
+
+          <select
+            aria-label="Preview frame rate"
+            value={previewFps}
+            onChange={(e) =>
+              onPreviewFpsChange(Number(e.target.value) as ExportFps)
+            }
+            disabled={!media}
+            className="bg-[#151922] border border-[#252B38] text-zinc-300 text-[11px] font-mono-tabular rounded-md px-2 py-1 focus:outline-none focus:border-blue-500 cursor-pointer disabled:opacity-40"
+          >
+            <option value={30}>30 fps</option>
+            <option value={60}>60 fps</option>
+          </select>
+
           <button
             type="button"
             onClick={onToggleSafeZone}
@@ -293,13 +291,25 @@ export const VideoStage: React.FC<VideoStageProps> = ({
             <Shield className="w-3 h-3" aria-hidden="true" />
             Safe Zone
           </button>
+
+          <button
+            type="button"
+            onClick={() => playerRef.current?.requestFullscreen()}
+            disabled={!media}
+            aria-label="Toggle fullscreen preview"
+            title="Fullscreen player"
+            className="p-1.5 rounded-md bg-[#151922] border border-[#252B38] text-zinc-400 hover:text-zinc-100 disabled:opacity-40 transition-colors cursor-pointer"
+          >
+            <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
         </div>
       </div>
 
-      {/* Main Viewport Canvas */}
-      <div className="flex-1 min-h-[260px] p-4 flex items-center justify-center overflow-hidden relative bg-[#080A0E]">
-        {media ? (
+      {/* Main Remotion Player Viewport */}
+      <div className="flex-1 min-h-[250px] p-4 flex items-center justify-center overflow-hidden relative bg-[#080A0E]">
+        {media && inputProps ? (
           <div
+            data-testid="remotion-stage-container"
             className="relative max-w-full max-h-full rounded-lg overflow-hidden border border-[#222835] bg-black shadow-2xl flex items-center justify-center"
             style={{
               aspectRatio: `${targetDims.width} / ${targetDims.height}`,
@@ -309,42 +319,39 @@ export const VideoStage: React.FC<VideoStageProps> = ({
               maxHeight: '100%',
             }}
           >
-            <canvas
-              ref={canvasRef}
-              data-testid="caption-preview-canvas"
-              className="w-full h-full object-contain block"
+            <Player
+              ref={playerRef}
+              component={CaptionComposition}
+              inputProps={inputProps}
+              durationInFrames={durationInFrames}
+              fps={previewFps}
+              compositionWidth={targetDims.width}
+              compositionHeight={targetDims.height}
+              loop={isLooping}
+              playbackRate={playbackRate}
+              controls={false}
+              clickToPlay
+              doubleClickToFullscreen
+              spaceKeyToPlayOrPause={false}
+              initiallyMuted={isMuted}
+              initialVolume={volume}
+              noSuspense
+              acknowledgeRemotionLicense
+              style={{
+                width: '100%',
+                height: '100%',
+              }}
             />
-
-            {/* Hidden synchronized HTML media sources */}
-            {media.videoUrl && (
-              <video
-                ref={videoRef}
-                src={media.videoUrl}
-                playsInline
-                preload="auto"
-                onEnded={onEnded}
-                className="hidden"
-              />
-            )}
-            {media.audioUrl && (
-              <audio
-                ref={audioRef}
-                src={media.audioUrl}
-                preload="auto"
-                onEnded={onEnded}
-                className="hidden"
-              />
-            )}
           </div>
         ) : (
           <div className="max-w-md text-center space-y-3 p-6 rounded-xl border border-[#222733] bg-[#11141B]">
             <h1 className="font-display text-lg font-semibold text-zinc-100">
-              Deterministic Video Caption Studio
+              Caption &amp; Voiceover Studio
             </h1>
             <p className="text-xs text-zinc-400 leading-relaxed">
-              Upload any video up to 90 seconds and paste your narration script.
-              Cadence analyzes spoken energy and syllable pauses to align and
-              style your captions automatically without AI.
+              Upload any video up to 1:30 and paste your script—or auto-transcribe
+              directly in-browser. Animate and preview captions in real time with
+              Remotion, then export in HD or Full HD.
             </p>
             <button
               type="button"
@@ -357,25 +364,86 @@ export const VideoStage: React.FC<VideoStageProps> = ({
         )}
       </div>
 
-      {/* Transport Bar */}
-      <div className="h-12 px-4 border-t border-[#202531] bg-[#0F1219] flex items-center justify-between gap-4 shrink-0">
-        <div className="flex items-center gap-2">
+      {/* Cue-Aware Scrubber Strip */}
+      <div className="px-4 pt-2 pb-1 bg-[#0F1219] border-t border-[#202531] shrink-0">
+        <div
+          ref={scrubberRef}
+          role="slider"
+          aria-label="Video playback scrubber"
+          aria-valuemin={0}
+          aria-valuemax={media?.durationSec ?? 0}
+          aria-valuenow={Number(currentTime.toFixed(2))}
+          tabIndex={media ? 0 : -1}
+          onPointerDown={(e) => {
+            if (!media) return;
+            handleScrub(e.clientX);
+            const onMove = (ev: PointerEvent) => handleScrub(ev.clientX);
+            const onUp = () => {
+              window.removeEventListener('pointermove', onMove);
+              window.removeEventListener('pointerup', onUp);
+            };
+            window.addEventListener('pointermove', onMove);
+            window.addEventListener('pointerup', onUp);
+          }}
+          className={`relative h-2 rounded-full bg-[#191E2A] overflow-hidden ${
+            media ? 'cursor-pointer' : 'opacity-40'
+          }`}
+        >
+          {/* Cue span markers */}
+          {media &&
+            cues.map((cue) => {
+              const left = (cue.start / media.durationSec) * 100;
+              const width = Math.max(
+                0.5,
+                ((cue.end - cue.start) / media.durationSec) * 100
+              );
+              return (
+                <div
+                  key={cue.id}
+                  className="absolute top-0 bottom-0 bg-blue-400/25 pointer-events-none"
+                  style={{ left: `${left}%`, width: `${width}%` }}
+                />
+              );
+            })}
+          {/* Active progress fill */}
+          <div
+            className="absolute top-0 bottom-0 left-0 bg-blue-500 pointer-events-none"
+            style={{ width: `${progressPct}%` }}
+          />
+        </div>
+      </div>
+
+      {/* Rich Transport Controls */}
+      <div className="min-h-11 px-3 sm:px-4 py-1.5 bg-[#0F1219] flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={() => onSeek(Math.max(0, currentTime - 1))}
             disabled={!media}
             aria-label="Step back 1 second"
+            title="Back 1s"
             className="p-1.5 rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-[#1B202B] disabled:opacity-40 transition-colors cursor-pointer"
           >
-            <RotateCcw className="w-4 h-4" aria-hidden="true" />
+            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
 
           <button
             type="button"
-            onClick={onTogglePlay}
+            onClick={() => handleFrameStep(-1)}
+            disabled={!media}
+            aria-label="Previous frame"
+            title="Previous frame (-1f)"
+            className="p-1.5 rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-[#1B202B] disabled:opacity-40 transition-colors cursor-pointer"
+          >
+            <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+          </button>
+
+          <button
+            type="button"
+            onClick={handleTogglePlayClick}
             disabled={!media}
             aria-label={isPlaying ? 'Pause playback' : 'Play video'}
-            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-md bg-zinc-100 text-zinc-900 hover:bg-white disabled:bg-zinc-800 disabled:text-zinc-500 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-md bg-zinc-100 text-zinc-900 hover:bg-white disabled:bg-zinc-800 disabled:text-zinc-500 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer mx-0.5"
           >
             {isPlaying ? (
               <>
@@ -392,28 +460,69 @@ export const VideoStage: React.FC<VideoStageProps> = ({
 
           <button
             type="button"
+            onClick={() => handleFrameStep(1)}
+            disabled={!media}
+            aria-label="Next frame"
+            title="Next frame (+1f)"
+            className="p-1.5 rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-[#1B202B] disabled:opacity-40 transition-colors cursor-pointer"
+          >
+            <ChevronRight className="w-4 h-4" aria-hidden="true" />
+          </button>
+
+          <button
+            type="button"
             onClick={() =>
               onSeek(Math.min(media?.durationSec ?? 0, currentTime + 1))
             }
             disabled={!media}
             aria-label="Step forward 1 second"
+            title="Forward 1s"
             className="p-1.5 rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-[#1B202B] disabled:opacity-40 transition-colors cursor-pointer"
           >
-            <RotateCw className="w-4 h-4" aria-hidden="true" />
+            <RotateCw className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+
+          <button
+            type="button"
+            onClick={onToggleLoop}
+            disabled={!media}
+            aria-pressed={isLooping}
+            aria-label="Toggle loop playback"
+            title="Loop playback"
+            className={`p-1.5 rounded-md transition-colors cursor-pointer disabled:opacity-40 ${
+              isLooping
+                ? 'bg-blue-600/20 text-blue-300'
+                : 'text-zinc-400 hover:text-zinc-100 hover:bg-[#1B202B]'
+            }`}
+          >
+            <Repeat className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
         </div>
 
-        {/* Tabular Timecode */}
-        <div
+        {/* Tabular Timecode / Frame Counter */}
+        <button
+          type="button"
+          onClick={() => setShowFrames((f) => !f)}
+          title="Click to switch between timecode and frame count"
           data-testid="transport-timecode"
-          className="font-mono-tabular text-xs text-zinc-200 select-none"
+          className="font-mono-tabular text-xs text-zinc-200 select-none hover:text-blue-300 transition-colors cursor-pointer whitespace-nowrap"
         >
-          <span>{formatTimecode(currentTime)}</span>
-          <span className="text-zinc-500 mx-1.5">/</span>
-          <span className="text-zinc-400">
-            {formatTimecode(media?.durationSec ?? 0)}
-          </span>
-        </div>
+          {showFrames ? (
+            <>
+              <span>Frame {currentFrameIdx}</span>
+              <span className="text-zinc-500 mx-1.5">/</span>
+              <span className="text-zinc-400">{durationInFrames}</span>
+            </>
+          ) : (
+            <>
+              <span>{formatTimecode(currentTime)}</span>
+              <span className="text-zinc-500 mx-1.5">/</span>
+              <span className="text-zinc-400">
+                {formatTimecode(media?.durationSec ?? 0)}
+              </span>
+            </>
+          )}
+        </button>
 
         {/* Speed & Volume */}
         <div className="flex items-center gap-2">
@@ -424,9 +533,11 @@ export const VideoStage: React.FC<VideoStageProps> = ({
             disabled={!media}
             className="bg-[#151922] border border-[#262D3B] text-zinc-200 text-[11px] font-mono-tabular rounded-md px-2 py-1 focus:outline-none focus:border-blue-500 cursor-pointer disabled:opacity-40"
           >
+            <option value={0.5}>0.5x</option>
             <option value={0.75}>0.75x</option>
             <option value={1}>1.0x</option>
             <option value={1.25}>1.25x</option>
+            <option value={1.5}>1.5x</option>
           </select>
 
           <button
@@ -436,12 +547,24 @@ export const VideoStage: React.FC<VideoStageProps> = ({
             aria-label={isMuted ? 'Unmute audio' : 'Mute audio'}
             className="p-1.5 rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-[#1B202B] disabled:opacity-40 transition-colors cursor-pointer"
           >
-            {isMuted ? (
+            {isMuted || volume === 0 ? (
               <VolumeX className="w-4 h-4" aria-hidden="true" />
             ) : (
               <Volume2 className="w-4 h-4" aria-hidden="true" />
             )}
           </button>
+
+          <input
+            type="range"
+            aria-label="Player volume"
+            min={0}
+            max={1}
+            step={0.05}
+            value={isMuted ? 0 : volume}
+            disabled={!media}
+            onChange={(e) => onVolumeChange(Number(e.target.value))}
+            className="hidden sm:block w-16 studio-slider disabled:opacity-40"
+          />
         </div>
       </div>
     </section>

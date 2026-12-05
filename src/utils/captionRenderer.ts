@@ -1,139 +1,27 @@
+import { Easing, interpolate, spring } from 'remotion';
 import {
   AspectRatioMode,
   CaptionCue,
-  CaptionPresetId,
   CaptionStyleConfig,
+  EnvelopeData,
+  ExportResolution,
 } from '../types/caption';
+import {
+  buildRemotionPages,
+  getExportDimensions,
+  getSpringConfig,
+  sampleEnvelopeEnergy,
+} from '../remotion/remotionBridge';
 
-export const STYLE_PRESETS: Record<
-  CaptionPresetId,
-  { label: string; description: string; config: CaptionStyleConfig }
-> = {
-  simple: {
-    label: 'Simple Clean',
-    description: 'Broadcast-ready subtitle with soft dark backing',
-    config: {
-      preset: 'simple',
-      fontFamily: 'Plus Jakarta Sans',
-      fontSize: 32,
-      fontWeight: 600,
-      position: 'bottom',
-      marginY: 10,
-      textColor: '#FFFFFF',
-      highlightColor: '#60A5FA',
-      bgColor: '#090B10',
-      bgOpacity: 0.72,
-      strokeWidth: 0,
-      motion: 'none',
-      uppercase: false,
-    },
-  },
-  'lower-third': {
-    label: 'Editorial Lower',
-    description: 'Crisp serif/sans subtitle with smooth upward reveal',
-    config: {
-      preset: 'lower-third',
-      fontFamily: 'Lora',
-      fontSize: 33,
-      fontWeight: 600,
-      position: 'bottom',
-      marginY: 11,
-      textColor: '#F8FAFC',
-      highlightColor: '#FBBF24',
-      bgColor: '#090B10',
-      bgOpacity: 0.55,
-      strokeWidth: 1,
-      motion: 'fade-up',
-      uppercase: false,
-    },
-  },
-  'word-highlight': {
-    label: 'Word Highlight',
-    description: 'Highlights each spoken word in sync with voiceover',
-    config: {
-      preset: 'word-highlight',
-      fontFamily: 'Outfit',
-      fontSize: 36,
-      fontWeight: 700,
-      position: 'bottom',
-      marginY: 12,
-      textColor: '#E2E8F0',
-      highlightColor: '#3B82F6',
-      bgColor: '#0B0D12',
-      bgOpacity: 0.78,
-      strokeWidth: 2,
-      motion: 'fade-up',
-      uppercase: false,
-    },
-  },
-  'kinetic-pop': {
-    label: 'Kinetic Pop',
-    description: 'High-impact creator captions with active word bounce',
-    config: {
-      preset: 'kinetic-pop',
-      fontFamily: 'Oswald',
-      fontSize: 42,
-      fontWeight: 700,
-      position: 'center',
-      marginY: 14,
-      textColor: '#FFFFFF',
-      highlightColor: '#FACC15',
-      bgColor: '#000000',
-      bgOpacity: 0,
-      strokeWidth: 4,
-      motion: 'word-pop',
-      uppercase: true,
-    },
-  },
-  'minimal-box': {
-    label: 'Minimal Crisp',
-    description: 'Subtle shadow-only caption with zero background box',
-    config: {
-      preset: 'minimal-box',
-      fontFamily: 'Plus Jakarta Sans',
-      fontSize: 30,
-      fontWeight: 600,
-      position: 'bottom',
-      marginY: 9,
-      textColor: '#FFFFFF',
-      highlightColor: '#93C5FD',
-      bgColor: '#000000',
-      bgOpacity: 0,
-      strokeWidth: 2.5,
-      motion: 'slide-in',
-      uppercase: false,
-    },
-  },
-};
+export { STYLE_PRESETS } from './captionPresets';
 
 export function getTargetDimensions(
   sourceWidth: number,
   sourceHeight: number,
-  aspectMode: AspectRatioMode
+  aspectMode: AspectRatioMode,
+  resolution: ExportResolution = '720p'
 ): { width: number; height: number } {
-  const safeW = sourceWidth || 1280;
-  const safeH = sourceHeight || 720;
-
-  switch (aspectMode) {
-    case '16:9':
-      return { width: 1280, height: 720 };
-    case '9:16':
-      return { width: 720, height: 1280 };
-    case '1:1':
-      return { width: 1080, height: 1080 };
-    case 'original':
-    default: {
-      const scale = Math.min(1, 1280 / Math.max(safeW, safeH));
-      return {
-        width: Math.max(320, Math.round(safeW * scale)),
-        height: Math.max(320, Math.round(safeH * scale)),
-      };
-    }
-  }
-}
-
-function easeOutCubic(t: number): number {
-  return 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 3);
+  return getExportDimensions(sourceWidth, sourceHeight, aspectMode, resolution);
 }
 
 function hexToRgba(hex: string, alpha: number): string {
@@ -154,8 +42,8 @@ function hexToRgba(hex: string, alpha: number): string {
 }
 
 /**
- * Draws the procedural multi-scene studio backdrop when previewing the built-in sample project
- * (demonstrating scene transitions + caption alignment cleanly without external video codecs).
+ * Draws the procedural multi-scene studio backdrop when exporting the built-in sample project
+ * (mirroring SampleMotionBackdrop in CaptionComposition.tsx).
  */
 export function renderSampleVideoScene(
   ctx: CanvasRenderingContext2D,
@@ -164,14 +52,15 @@ export function renderSampleVideoScene(
   currentTime: number,
   durationSec: number
 ): void {
-  const progress = durationSec > 0 ? (currentTime % durationSec) / durationSec : 0;
+  const progress =
+    durationSec > 0 ? Math.min(1, currentTime / durationSec) : 0;
   const sceneIdx = Math.min(3, Math.floor(currentTime / 3.9));
 
   const palettes = [
     { a: '#0F172A', b: '#1E293B', accent: '#3B82F6', label: '01 · Media Ingestion' },
     { a: '#111827', b: '#1F2937', accent: '#0EA5E9', label: '02 · Acoustic Onset VAD' },
     { a: '#131620', b: '#1E2233', accent: '#6366F1', label: '03 · Syllable Alignment' },
-    { a: '#0D131A', b: '#182430', accent: '#10B981', label: '04 · Styled Export' },
+    { a: '#0D131A', b: '#182430', accent: '#10B981', label: '04 · Remotion Motion' },
   ];
 
   const pal = palettes[sceneIdx];
@@ -200,14 +89,12 @@ export function renderSampleVideoScene(
   }
   ctx.restore();
 
-  // Animated focal geometry per scene
   ctx.save();
   const cx = width / 2;
   const cy = height * 0.44;
   const pulse = Math.sin(currentTime * 3.2) * 8;
 
   if (sceneIdx === 0) {
-    // Camera frame / viewfinder brackets
     const boxW = Math.min(width * 0.46, 460);
     const boxH = boxW * 0.56;
     ctx.strokeStyle = 'rgba(255,255,255,0.22)';
@@ -221,43 +108,35 @@ export function renderSampleVideoScene(
     ctx.lineWidth = 2.5;
     ctx.stroke();
   } else if (sceneIdx === 1) {
-    // Live frequency spectrum bars
-    const bars = 28;
-    const totalW = Math.min(width * 0.62, 560);
+    const bars = 24;
+    const totalW = Math.min(width * 0.48, 520);
     const barW = totalW / bars - 5;
     for (let i = 0; i < bars; i++) {
       const h =
-        24 +
-        Math.abs(Math.sin(currentTime * 5.2 + i * 0.48)) * (height * 0.22) +
-        Math.cos(currentTime * 2.7 + i * 0.2) * 14;
+        22 +
+        Math.abs(Math.sin(currentTime * 5.2 + i * 0.48)) * (height * 0.2) +
+        Math.cos(currentTime * 2.7 + i * 0.2) * 10;
       ctx.fillStyle = i % 3 === 0 ? pal.accent : 'rgba(255,255,255,0.28)';
-      ctx.fillRect(
-        cx - totalW / 2 + i * (barW + 5),
-        cy - h / 2,
-        barW,
-        h
-      );
+      ctx.fillRect(cx - totalW / 2 + i * (barW + 5), cy - h / 2, barW, h);
     }
   } else if (sceneIdx === 2) {
-    // Concentric alignment rings
     for (let r = 1; r <= 3; r++) {
       ctx.beginPath();
       ctx.arc(
         cx,
         cy,
-        r * 46 + Math.sin(currentTime * 2.5 + r) * 6,
+        r * 39 + Math.sin(currentTime * 2.5 + r) * 5,
         0,
         Math.PI * 2
       );
       ctx.strokeStyle =
-        r === 2 ? pal.accent : 'rgba(255, 255, 255, 0.16)';
+        r === 2 ? pal.accent : 'rgba(255, 255, 255, 0.18)';
       ctx.lineWidth = r === 2 ? 3 : 1.5;
       ctx.stroke();
     }
   } else {
-    // Clean export progress frame
     const cardW = Math.min(width * 0.48, 440);
-    const cardH = 120;
+    const cardH = 112;
     ctx.fillStyle = 'rgba(255,255,255,0.06)';
     ctx.strokeStyle = 'rgba(255,255,255,0.18)';
     ctx.lineWidth = 1.5;
@@ -266,14 +145,13 @@ export function renderSampleVideoScene(
     ctx.fillStyle = pal.accent;
     ctx.fillRect(
       cx - cardW / 2 + 24,
-      cy + 14,
+      cy + 16,
       (cardW - 48) * (0.25 + 0.75 * progress),
       8
     );
   }
 
-  // Subtle scene marker text
-  ctx.fillStyle = 'rgba(255,255,255,0.68)';
+  ctx.fillStyle = 'rgba(255,255,255,0.72)';
   ctx.font = `500 ${Math.max(13, Math.round(height * 0.024))}px "JetBrains Mono", monospace`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -309,7 +187,6 @@ export function renderVideoElementFrame(
   let drawY = 0;
 
   if (Math.abs(targetRatio - videoRatio) > 0.02) {
-    // Cover-crop cleanly for social/vertical aspect ratios while preserving center focus
     if (videoRatio > targetRatio) {
       drawH = canvasHeight;
       drawW = canvasHeight * videoRatio;
@@ -325,8 +202,9 @@ export function renderVideoElementFrame(
 }
 
 /**
- * Renders the active CaptionCue onto a 2D canvas with crisp typography,
- * optional backdrop box, stroke, word-by-word highlight, and smooth motion.
+ * Renders the active caption layer & Remotion overlays onto a 2D export canvas,
+ * using the exact same Remotion `spring()`, `interpolate()`, and `@remotion/captions`
+ * TikTok paging math as `CaptionComposition.tsx`.
  */
 export function renderCaptionOverlay(
   ctx: CanvasRenderingContext2D,
@@ -335,8 +213,60 @@ export function renderCaptionOverlay(
   currentTime: number,
   cues: CaptionCue[],
   style: CaptionStyleConfig,
-  showSafeZone = false
+  showSafeZone = false,
+  durationSec = 16,
+  envelope?: EnvelopeData | null,
+  fps = 30
 ): void {
+  const scaleFactor = height / 720;
+
+  // Optional Top Progress Bar
+  if (style.showProgressBar && durationSec > 0) {
+    const barH = Math.max(4, Math.round(5 * scaleFactor));
+    const ratio = Math.max(0, Math.min(1, currentTime / durationSec));
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.fillRect(0, 0, width, barH);
+    ctx.fillStyle = style.highlightColor;
+    ctx.fillRect(0, 0, width * ratio, barH);
+  }
+
+  // Optional Audio Spectrum Overlay
+  if (style.showAudioBars) {
+    const bars = sampleEnvelopeEnergy(envelope, currentTime, 18);
+    const barW = Math.max(3, Math.round(3.5 * scaleFactor));
+    const gap = Math.max(3, Math.round(4 * scaleFactor));
+    const padX = Math.round(12 * scaleFactor);
+    const padY = Math.round(6 * scaleFactor);
+    const pillW = bars.length * barW + (bars.length - 1) * gap + padX * 2;
+    const pillH = Math.round(32 * scaleFactor) + padY * 2;
+    const pillX = width / 2 - pillW / 2;
+    const pillY =
+      style.position === 'top'
+        ? height - Math.round(24 * scaleFactor) - pillH
+        : Math.round(24 * scaleFactor);
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(9, 11, 16, 0.55)';
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(pillX, pillY, pillW, pillH, Math.round(8 * scaleFactor));
+    ctx.fill();
+    ctx.stroke();
+
+    bars.forEach((val, idx) => {
+      const h = Math.max(4, Math.round(val * 28 * scaleFactor));
+      const bx = pillX + padX + idx * (barW + gap);
+      const by = pillY + pillH / 2 - h / 2;
+      ctx.fillStyle =
+        idx >= 6 && idx <= 11 ? style.highlightColor : 'rgba(255,255,255,0.5)';
+      ctx.beginPath();
+      ctx.roundRect(bx, by, barW, h, 2);
+      ctx.fill();
+    });
+    ctx.restore();
+  }
+
   if (showSafeZone) {
     ctx.save();
     ctx.strokeStyle = 'rgba(59, 130, 246, 0.45)';
@@ -348,12 +278,44 @@ export function renderCaptionOverlay(
     ctx.restore();
   }
 
-  const activeCue = cues.find(
-    (c) => currentTime >= c.start && currentTime <= c.end
-  );
-  if (!activeCue || activeCue.words.length === 0) return;
+  // Resolve active tokens via @remotion/captions TikTok pages or cue words
+  interface Token {
+    text: string;
+    startSec: number;
+    endSec: number;
+  }
 
-  const scaleFactor = height / 720;
+  let tokens: Token[] = [];
+  let blockStartSec = 0;
+
+  if (style.preset === 'tiktok-bounce') {
+    const pages = buildRemotionPages(cues, style.combineTokensMs || 1100);
+    const ms = currentTime * 1000;
+    const page = pages.find(
+      (p) => ms >= p.startMs && ms <= p.startMs + p.durationMs
+    );
+    if (!page) return;
+    blockStartSec = page.startMs / 1000;
+    tokens = page.tokens.map((t) => ({
+      text: t.text.trim(),
+      startSec: t.fromMs / 1000,
+      endSec: t.toMs / 1000,
+    }));
+  } else {
+    const activeCue = cues.find(
+      (c) => currentTime >= c.start && currentTime <= c.end
+    );
+    if (!activeCue || activeCue.words.length === 0) return;
+    blockStartSec = activeCue.start;
+    tokens = activeCue.words.map((w) => ({
+      text: w.text,
+      startSec: w.start,
+      endSec: w.end,
+    }));
+  }
+
+  if (tokens.length === 0) return;
+
   const fontSize = Math.max(16, Math.round(style.fontSize * scaleFactor));
   const lineHeight = Math.round(fontSize * 1.28);
   const maxWidth = width * 0.82;
@@ -363,34 +325,49 @@ export function renderCaptionOverlay(
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
 
-  // Entry animation progress
-  const elapsed = Math.max(0, currentTime - activeCue.start);
-  const animProgress = easeOutCubic(Math.min(1, elapsed / 0.14));
+  const springCfg = getSpringConfig(style.tempo || 'snappy');
+  const localFrame = Math.max(0, Math.round((currentTime - blockStartSec) * fps));
+  const entryProgress = spring({
+    frame: localFrame,
+    fps,
+    config: springCfg,
+  });
 
   let offsetY = 0;
   let offsetX = 0;
   let alpha = 1;
+  let blockScale = 1;
 
-  if (style.motion === 'fade-up') {
-    offsetY = (1 - animProgress) * 12 * scaleFactor;
-    alpha = 0.3 + 0.7 * animProgress;
+  if (style.motion === 'spring-pop' || style.motion === 'scale-bounce') {
+    blockScale = interpolate(entryProgress, [0, 1], [0.88, 1]);
+    alpha = interpolate(entryProgress, [0, 1], [0.45, 1], {
+      extrapolateRight: 'clamp',
+    });
+  } else if (style.motion === 'fade-up') {
+    offsetY = interpolate(entryProgress, [0, 1], [14 * scaleFactor, 0]);
+    alpha = interpolate(entryProgress, [0, 1], [0.4, 1], {
+      extrapolateRight: 'clamp',
+    });
   } else if (style.motion === 'slide-in') {
-    offsetX = (1 - animProgress) * -16 * scaleFactor;
-    alpha = 0.3 + 0.7 * animProgress;
-  } else if (style.motion === 'word-pop') {
-    alpha = 1;
+    offsetX = interpolate(entryProgress, [0, 1], [-22 * scaleFactor, 0]);
+    alpha = interpolate(entryProgress, [0, 1], [0.4, 1], {
+      extrapolateRight: 'clamp',
+    });
+  } else if (style.motion === 'blur-reveal') {
+    const linear = Math.min(1, Math.max(0, (currentTime - blockStartSec) / 0.16));
+    const eased = Easing.out(Easing.cubic)(linear);
+    alpha = 0.45 + 0.55 * eased;
   }
 
   ctx.globalAlpha = alpha;
 
-  // Build wrapped lines of words
   const spaceW = ctx.measureText(' ').width;
   interface MeasuredWord {
     text: string;
     width: number;
     isActive: boolean;
-    isPast: boolean;
-    wordProgress: number;
+    isFuture: boolean;
+    wordSpring: number;
   }
   interface Line {
     words: MeasuredWord[];
@@ -401,14 +378,15 @@ export function renderCaptionOverlay(
   let currentLine: MeasuredWord[] = [];
   let currentLineWidth = 0;
 
-  for (const w of activeCue.words) {
+  for (const w of tokens) {
     const displayText = style.uppercase ? w.text.toUpperCase() : w.text;
     const wordW = ctx.measureText(displayText).width;
-    const isActive = currentTime >= w.start && currentTime <= w.end;
-    const isPast = currentTime > w.end;
-    const wordProgress = isActive
-      ? easeOutCubic(Math.min(1, (currentTime - w.start) / 0.12))
-      : 1;
+    const isActive = currentTime >= w.startSec && currentTime <= w.endSec;
+    const isFuture = currentTime < w.startSec;
+    const wordFrame = Math.max(0, Math.round((currentTime - w.startSec) * fps));
+    const wordSpring = isActive
+      ? spring({ frame: wordFrame, fps, config: springCfg })
+      : 0;
 
     const addedW = (currentLine.length > 0 ? spaceW : 0) + wordW;
     if (currentLine.length > 0 && currentLineWidth + addedW > maxWidth) {
@@ -421,8 +399,8 @@ export function renderCaptionOverlay(
       text: displayText,
       width: wordW,
       isActive,
-      isPast,
-      wordProgress,
+      isFuture,
+      wordSpring,
     });
     currentLineWidth += (currentLine.length > 1 ? spaceW : 0) + wordW;
   }
@@ -439,7 +417,11 @@ export function renderCaptionOverlay(
   }
   blockCenterY += offsetY;
 
-  // Optional clean translucent backdrop behind caption block
+  ctx.translate(width / 2 + offsetX, blockCenterY);
+  ctx.scale(blockScale, blockScale);
+  ctx.translate(-(width / 2 + offsetX), -blockCenterY);
+
+  // Backdrop box
   if (style.bgOpacity > 0.02) {
     const maxLineW = Math.max(...lines.map((l) => l.totalWidth));
     const padX = Math.round(18 * scaleFactor);
@@ -454,12 +436,25 @@ export function renderCaptionOverlay(
     ctx.beginPath();
     ctx.roundRect(boxX, boxY, boxW, boxH, radius);
     ctx.fill();
+
+    if (style.preset === 'broadcast-bar') {
+      ctx.fillStyle = style.highlightColor;
+      ctx.fillRect(
+        boxX,
+        boxY,
+        Math.max(4, Math.round(5 * scaleFactor)),
+        boxH
+      );
+    }
   }
 
   const hasWordHighlight =
     style.preset === 'word-highlight' ||
+    style.preset === 'tiktok-bounce' ||
     style.preset === 'kinetic-pop' ||
-    style.motion === 'word-pop';
+    style.preset === 'typewriter-glow' ||
+    style.motion === 'word-pop' ||
+    style.useHighlightPill;
 
   lines.forEach((line, lineIdx) => {
     const lineY =
@@ -468,17 +463,44 @@ export function renderCaptionOverlay(
 
     line.words.forEach((word, wordIdx) => {
       const wordCenterX = cursorX + word.width / 2;
-      const popScale =
-        style.motion === 'word-pop' && word.isActive
-          ? 1 + (1 - Math.abs(word.wordProgress * 2 - 1)) * 0.14
-          : 1;
+      const shouldPop =
+        word.isActive &&
+        (style.motion === 'word-pop' ||
+          style.motion === 'scale-bounce' ||
+          style.preset === 'kinetic-pop' ||
+          style.preset === 'tiktok-bounce');
+      const popScale = shouldPop
+        ? 1 + (1 - Math.abs(word.wordSpring * 2 - 1)) * 0.13
+        : 1;
+
+      const usePill =
+        word.isActive &&
+        (style.useHighlightPill || style.preset === 'tiktok-bounce');
 
       ctx.save();
       ctx.translate(wordCenterX, lineY);
       ctx.scale(popScale, popScale);
       ctx.textAlign = 'center';
 
-      // Crisp shadow for readability on bright frames
+      if (style.preset === 'typewriter-glow' && word.isFuture) {
+        ctx.globalAlpha = alpha * 0.28;
+      }
+
+      if (usePill) {
+        const pillPadX = Math.round(8 * scaleFactor);
+        const pillPadY = Math.round(4 * scaleFactor);
+        ctx.fillStyle = style.highlightBoxColor;
+        ctx.beginPath();
+        ctx.roundRect(
+          -word.width / 2 - pillPadX,
+          -fontSize * 0.58 - pillPadY * 0.5,
+          word.width + pillPadX * 2,
+          fontSize * 1.16 + pillPadY,
+          Math.round(7 * scaleFactor)
+        );
+        ctx.fill();
+      }
+
       ctx.shadowColor = 'rgba(0, 0, 0, 0.72)';
       ctx.shadowBlur = 8 * scaleFactor;
       ctx.shadowOffsetY = 2 * scaleFactor;
@@ -490,13 +512,10 @@ export function renderCaptionOverlay(
         ctx.strokeText(word.text, 0, 0);
       }
 
-      if (hasWordHighlight && word.isActive) {
-        ctx.fillStyle = style.highlightColor;
-      } else if (hasWordHighlight && word.isPast && style.preset === 'word-highlight') {
-        ctx.fillStyle = style.textColor;
-      } else {
-        ctx.fillStyle = style.textColor;
-      }
+      ctx.fillStyle =
+        hasWordHighlight && word.isActive && !usePill
+          ? style.highlightColor
+          : style.textColor;
 
       ctx.fillText(word.text, 0, 0);
       ctx.restore();

@@ -4,6 +4,11 @@ import {
   AspectRatioMode,
   CaptionCue,
   CaptionStyleConfig,
+  ExportBitrateMbps,
+  ExportContainerFormat,
+  ExportFps,
+  ExportQualityConfig,
+  ExportResolution,
   ProjectMedia,
 } from '../types/caption';
 import {
@@ -11,7 +16,11 @@ import {
   exportToSRT,
   exportToVTT,
 } from '../utils/alignmentEngine';
-import { exportCaptionedWebM } from '../utils/videoExporter';
+import {
+  exportCaptionedVideo,
+  isMp4SupportedInBrowser,
+} from '../utils/videoExporter';
+import { getExportDimensions } from '../remotion/remotionBridge';
 
 interface ExportModalProps {
   isOpen: boolean;
@@ -20,6 +29,7 @@ interface ExportModalProps {
   cues: CaptionCue[];
   styleConfig: CaptionStyleConfig;
   aspectMode: AspectRatioMode;
+  defaultFps?: ExportFps;
 }
 
 function triggerDownload(filename: string, content: BlobPart, mime: string) {
@@ -41,17 +51,36 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   cues,
   styleConfig,
   aspectMode,
+  defaultFps = 30,
 }) => {
   const [previewFormat, setPreviewFormat] = useState<'srt' | 'vtt'>('srt');
+  const [quality, setQuality] = useState<ExportQualityConfig>({
+    resolution: '1080p',
+    fps: defaultFps,
+    bitrateMbps: 8,
+    format: 'webm',
+  });
   const [isRendering, setIsRendering] = useState(false);
   const [renderProgress, setRenderProgress] = useState(0);
   const [renderError, setRenderError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
+  const mp4Supported = useMemo(() => isMp4SupportedInBrowser(), []);
+
   const previewText = useMemo(() => {
     if (previewFormat === 'srt') return exportToSRT(cues);
     return exportToVTT(cues);
   }, [cues, previewFormat]);
+
+  const targetDims = useMemo(() => {
+    if (!media) return { width: 1920, height: 1080 };
+    return getExportDimensions(
+      media.width,
+      media.height,
+      aspectMode,
+      quality.resolution
+    );
+  }, [aspectMode, media, quality.resolution]);
 
   if (!isOpen) return null;
 
@@ -69,7 +98,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     abortRef.current = controller;
 
     try {
-      const webmBlob = await exportCaptionedWebM({
+      const result = await exportCaptionedVideo({
         videoUrl: media.videoUrl,
         audioUrl: media.audioUrl,
         isSample: media.isSample,
@@ -79,10 +108,16 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         cues,
         style: styleConfig,
         aspectMode,
+        quality,
+        envelope: media.envelope,
         onProgress: setRenderProgress,
         signal: controller.signal,
       });
-      triggerDownload(`${baseName}_captioned.webm`, webmBlob, 'video/webm');
+      triggerDownload(
+        `${baseName}_captioned_${quality.resolution}.${result.extension}`,
+        result.blob,
+        result.mimeType
+      );
     } catch (err) {
       if ((err as Error).message !== 'Export cancelled.') {
         setRenderError((err as Error).message || 'Failed to render video.');
@@ -100,8 +135,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       aria-labelledby="export-modal-title"
       className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4"
     >
-      <div className="w-full max-w-xl rounded-xl bg-[#11141B] border border-[#272E3D] overflow-hidden">
-        <div className="px-5 py-4 border-b border-[#1E232E] flex items-center justify-between">
+      <div className="w-full max-w-xl rounded-xl bg-[#11141B] border border-[#272E3D] overflow-hidden max-h-[92vh] flex flex-col">
+        <div className="px-5 py-4 border-b border-[#1E232E] flex items-center justify-between shrink-0">
           <h2
             id="export-modal-title"
             className="font-display text-base font-semibold text-zinc-100"
@@ -121,7 +156,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           </button>
         </div>
 
-        <div className="p-5 space-y-5">
+        <div className="p-5 space-y-5 overflow-y-auto">
           {/* Subtitle File Downloads */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
@@ -154,7 +189,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               </div>
             </div>
 
-            <pre className="h-36 overflow-y-auto rounded-lg bg-[#090B10] border border-[#212633] p-3 text-[11px] font-mono-tabular text-zinc-300 leading-relaxed whitespace-pre-wrap">
+            <pre className="h-32 overflow-y-auto rounded-lg bg-[#090B10] border border-[#212633] p-3 text-[11px] font-mono-tabular text-zinc-300 leading-relaxed whitespace-pre-wrap">
               {previewText || 'No captions available.'}
             </pre>
 
@@ -162,7 +197,11 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               <button
                 type="button"
                 onClick={() =>
-                  triggerDownload(`${baseName}.srt`, exportToSRT(cues), 'text/plain;charset=utf-8')
+                  triggerDownload(
+                    `${baseName}.srt`,
+                    exportToSRT(cues),
+                    'text/plain;charset=utf-8'
+                  )
                 }
                 className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-[#191E2A] hover:bg-[#222939] text-zinc-100 border border-[#2B3345] cursor-pointer whitespace-nowrap"
               >
@@ -172,7 +211,11 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               <button
                 type="button"
                 onClick={() =>
-                  triggerDownload(`${baseName}.vtt`, exportToVTT(cues), 'text/vtt;charset=utf-8')
+                  triggerDownload(
+                    `${baseName}.vtt`,
+                    exportToVTT(cues),
+                    'text/vtt;charset=utf-8'
+                  )
                 }
                 className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-[#191E2A] hover:bg-[#222939] text-zinc-100 border border-[#2B3345] cursor-pointer whitespace-nowrap"
               >
@@ -196,22 +239,128 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             </div>
           </div>
 
-          {/* Burned-In Video Export */}
-          <div className="pt-4 border-t border-[#1E232E] space-y-3">
-            <div>
-              <h3 className="text-xs font-semibold text-zinc-200">
-                Burned-In Captioned Video (.WebM)
-              </h3>
-              <p className="text-[11px] text-zinc-400 mt-0.5">
-                Renders your styled and animated captions directly onto the video
-                frames in-browser ({aspectMode} framing).
-              </p>
+          {/* Burned-In Video Export & Quality Settings */}
+          <div className="pt-4 border-t border-[#1E232E] space-y-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h3 className="text-xs font-semibold text-zinc-200">
+                  Burned-In Video Quality
+                </h3>
+                <p className="text-[11px] text-zinc-400 mt-0.5 font-mono-tabular">
+                  Output: {targetDims.width}×{targetDims.height} · {quality.fps}fps ·{' '}
+                  {quality.bitrateMbps} Mbps · {aspectMode}
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label
+                  htmlFor="export-resolution"
+                  className="block text-[11px] text-zinc-400 mb-1"
+                >
+                  Resolution
+                </label>
+                <select
+                  id="export-resolution"
+                  value={quality.resolution}
+                  disabled={isRendering}
+                  onChange={(e) =>
+                    setQuality((q) => ({
+                      ...q,
+                      resolution: e.target.value as ExportResolution,
+                    }))
+                  }
+                  className="w-full bg-[#0C0E14] border border-[#252B38] rounded-md px-2.5 py-1.5 text-xs text-zinc-100 focus:outline-none focus:border-blue-500"
+                >
+                  <option value="720p">720p HD (Fast)</option>
+                  <option value="1080p">1080p Full HD</option>
+                  <option value="source">Source Native</option>
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="export-fps"
+                  className="block text-[11px] text-zinc-400 mb-1"
+                >
+                  Frame Rate
+                </label>
+                <select
+                  id="export-fps"
+                  value={quality.fps}
+                  disabled={isRendering}
+                  onChange={(e) =>
+                    setQuality((q) => ({
+                      ...q,
+                      fps: Number(e.target.value) as ExportFps,
+                    }))
+                  }
+                  className="w-full bg-[#0C0E14] border border-[#252B38] rounded-md px-2.5 py-1.5 text-xs text-zinc-100 focus:outline-none focus:border-blue-500"
+                >
+                  <option value={30}>30 fps (Standard)</option>
+                  <option value={60}>60 fps (Ultra Smooth)</option>
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="export-bitrate"
+                  className="block text-[11px] text-zinc-400 mb-1"
+                >
+                  Video Bitrate
+                </label>
+                <select
+                  id="export-bitrate"
+                  value={quality.bitrateMbps}
+                  disabled={isRendering}
+                  onChange={(e) =>
+                    setQuality((q) => ({
+                      ...q,
+                      bitrateMbps: Number(e.target.value) as ExportBitrateMbps,
+                    }))
+                  }
+                  className="w-full bg-[#0C0E14] border border-[#252B38] rounded-md px-2.5 py-1.5 text-xs text-zinc-100 focus:outline-none focus:border-blue-500"
+                >
+                  <option value={4}>Standard (4 Mbps)</option>
+                  <option value={8}>High (8 Mbps)</option>
+                  <option value={14}>Master (14 Mbps)</option>
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="export-format"
+                  className="block text-[11px] text-zinc-400 mb-1"
+                >
+                  Container Format
+                </label>
+                <select
+                  id="export-format"
+                  value={quality.format}
+                  disabled={isRendering}
+                  onChange={(e) =>
+                    setQuality((q) => ({
+                      ...q,
+                      format: e.target.value as ExportContainerFormat,
+                    }))
+                  }
+                  className="w-full bg-[#0C0E14] border border-[#252B38] rounded-md px-2.5 py-1.5 text-xs text-zinc-100 focus:outline-none focus:border-blue-500"
+                >
+                  <option value="webm">.WebM (VP9 + Opus)</option>
+                  <option value="mp4" disabled={!mp4Supported}>
+                    {mp4Supported
+                      ? '.MP4 (H.264 + AAC)'
+                      : '.MP4 (Unavailable in this browser)'}
+                  </option>
+                </select>
+              </div>
             </div>
 
             {isRendering && (
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-[11px] font-mono-tabular text-zinc-300">
-                  <span>Rendering frames &amp; audio...</span>
+                  <span>Rendering {targetDims.width}×{targetDims.height} frames...</span>
                   <span>{Math.round(renderProgress * 100)}%</span>
                 </div>
                 <div className="h-1.5 w-full rounded-full bg-[#1C212D] overflow-hidden">

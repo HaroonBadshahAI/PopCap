@@ -52,10 +52,21 @@ export type CaptionPresetId =
   | 'simple'
   | 'lower-third'
   | 'word-highlight'
+  | 'tiktok-bounce'
   | 'kinetic-pop'
-  | 'minimal-box';
+  | 'typewriter-glow'
+  | 'broadcast-bar';
 
-export type CaptionMotionId = 'none' | 'fade-up' | 'word-pop' | 'slide-in';
+export type CaptionMotionId =
+  | 'none'
+  | 'spring-pop'
+  | 'fade-up'
+  | 'word-pop'
+  | 'slide-in'
+  | 'blur-reveal'
+  | 'scale-bounce';
+
+export type AnimationTempo = 'snappy' | 'smooth' | 'bouncy';
 
 export type CaptionFontFamily =
   | 'Plus Jakarta Sans'
@@ -72,14 +83,32 @@ export interface CaptionStyleConfig {
   marginY: number; // percentage from edge (4..30)
   textColor: string;
   highlightColor: string;
+  highlightBoxColor: string;
+  useHighlightPill: boolean;
   bgColor: string;
   bgOpacity: number; // 0..0.95
   strokeWidth: number; // 0..6
   motion: CaptionMotionId;
+  tempo: AnimationTempo;
   uppercase: boolean;
+  showProgressBar: boolean;
+  showAudioBars: boolean;
+  combineTokensMs: number;
 }
 
 export type AspectRatioMode = 'original' | '16:9' | '9:16' | '1:1';
+
+export type ExportResolution = '720p' | '1080p' | 'source';
+export type ExportFps = 30 | 60;
+export type ExportBitrateMbps = 4 | 8 | 14;
+export type ExportContainerFormat = 'webm' | 'mp4';
+
+export interface ExportQualityConfig {
+  resolution: ExportResolution;
+  fps: ExportFps;
+  bitrateMbps: ExportBitrateMbps;
+  format: ExportContainerFormat;
+}
 
 export type SpeechModelId = 'tiny.en' | 'base';
 

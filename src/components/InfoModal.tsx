@@ -11,9 +11,9 @@ export const InfoModal: React.FC<InfoModalProps> = ({ tab, onClose }) => {
   if (!tab) return null;
 
   const titles: Record<Exclude<InfoModalTab, null>, string> = {
-    engine: 'How Deterministic Sync Works (Zero AI)',
+    engine: 'How Cadence Sync & Remotion Engine Works',
     shortcuts: 'Keyboard Shortcuts',
-    guide: 'Voiceover & Script Preparation Guide',
+    guide: 'Voiceover & Export Quality Guide',
   };
 
   return (
@@ -45,34 +45,35 @@ export const InfoModal: React.FC<InfoModalProps> = ({ tab, onClose }) => {
           {tab === 'engine' && (
             <>
               <p>
-                Cadence combines free, zero-server browser audio intelligence so
-                you can caption any video whether or not you already wrote a
-                script:
+                Cadence runs 100% locally in your browser using open-source
+                audio signal processing, optional on-device speech recognition,
+                and Remotion motion rendering:
               </p>
               <ol className="list-decimal pl-4 space-y-2 text-zinc-300">
                 <li>
                   <strong className="text-zinc-100">
-                    Free Local Speech Transcription (Optional):
+                    Free Local Speech Recognition (Optional):
                   </strong>{' '}
-                  Click <em>Auto-Transcribe</em> to run open-source quantized
-                  Whisper (~40 MB, cached in browser) directly on your CPU via
-                  WebAssembly—zero API keys, zero paid servers, and word-level
-                  timestamps ready for quick manual edits.
+                  Click <em>Auto-Transcribe</em> to run quantized Whisper (~40 MB
+                  cached in browser) on your CPU via WebAssembly with zero API
+                  keys or paid servers.
                 </li>
                 <li>
                   <strong className="text-zinc-100">
-                    Acoustic Voice Activity Detection (Zero AI):
+                    Acoustic Voice Activity Detection &amp; DP Alignment:
                   </strong>{' '}
-                  Web Audio API extracts a 10ms loudness &amp; consonant-flux
-                  envelope to isolate speech spans and silence pauses.
+                  Web Audio API extracts a 10ms RMS + flux envelope, aligns
+                  phrases to speech spans, and distributes word timings by
+                  syllables and punctuation pauses.
                 </li>
                 <li>
                   <strong className="text-zinc-100">
-                    Hybrid Dynamic Programming Alignment:
+                    Remotion Player &amp; Motion Engine:
                   </strong>{' '}
-                  When you edit or paste a script, Needleman-Wunsch fuzzy
-                  alignment + syllable weighting snaps your clean text directly
-                  onto exact spoken timestamps.
+                  Open-source Remotion (<code className="text-zinc-200">@remotion/player</code> &amp;{' '}
+                  <code className="text-zinc-200">@remotion/captions</code>) drives
+                  frame-accurate spring animations, TikTok pill highlights, top
+                  progress bars, and audio spectrum overlays.
                 </li>
               </ol>
             </>
@@ -81,8 +82,9 @@ export const InfoModal: React.FC<InfoModalProps> = ({ tab, onClose }) => {
           {tab === 'shortcuts' && (
             <div className="divide-y divide-[#1E232E]">
               {[
-                ['Space', 'Play / Pause video preview'],
+                ['Space', 'Play / Pause Remotion player'],
                 ['Left / Right Arrow', 'Seek backward / forward 1 second'],
+                ['Shift + Left / Right', 'Step backward / forward 1 frame'],
                 ['M', 'Stamp cue start in Tap-to-Sync mode'],
                 ['Escape', 'Close active modal dialog'],
               ].map(([key, desc]) => (
@@ -102,25 +104,24 @@ export const InfoModal: React.FC<InfoModalProps> = ({ tab, onClose }) => {
           {tab === 'guide' && (
             <ul className="list-disc pl-4 space-y-2 text-zinc-300">
               <li>
-                Keep videos up to <strong className="text-zinc-100">1:30 (90 seconds)</strong>{' '}
-                for crisp timing. Longer videos automatically unlock a 90-second
-                alignment window selector.
+                Upload videos up to <strong className="text-zinc-100">1:30 (90 seconds)</strong>{' '}
+                or select any 90-second window from longer clips.
               </li>
               <li>
-                Match your script text to the spoken words and use line breaks or
-                periods at natural breathing pauses for the tightest alignment.
+                Paste your narration script, click <strong className="text-zinc-100">Auto-Transcribe</strong>{' '}
+                to generate a timestamped draft, or click <strong className="text-zinc-100">Timed Slots</strong>{' '}
+                for 0 MB instant cue boxes.
               </li>
               <li>
-                If your video has loud background music, upload the clean dry
-                voiceover track using <strong className="text-zinc-100">+ Voiceover</strong>{' '}
-                or use <strong className="text-zinc-100">Tap-to-Sync</strong> to
-                stamp cue starts with <kbd className="px-1 py-0.5 bg-[#0A0C10] border border-[#282F3E] rounded">M</kbd>.
+                Try <strong className="text-zinc-100">TikTok Pill Pop</strong> or{' '}
+                <strong className="text-zinc-100">Word Highlight</strong> in Style
+                &amp; Motion, and click any word chip under a selected cue to
+                scrub directly to that spoken word.
               </li>
               <li>
-                Start with <strong className="text-zinc-100">Simple Clean</strong>{' '}
-                to verify alignment, then switch to{' '}
-                <strong className="text-zinc-100">Word Highlight</strong> or{' '}
-                <strong className="text-zinc-100">Kinetic Pop</strong> for stylized motion.
+                When exporting video, choose <strong className="text-zinc-100">1080p Full HD</strong>{' '}
+                and <strong className="text-zinc-100">60 fps</strong> at 8–14 Mbps
+                for crisp social and YouTube uploads.
               </li>
             </ul>
           )}

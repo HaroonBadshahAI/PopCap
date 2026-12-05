@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import {
   Combine,
+  Plus,
   Scissors,
   Trash2,
 } from 'lucide-react';
 import {
+  AnimationTempo,
   CaptionCue,
   CaptionFontFamily,
   CaptionMotionId,
@@ -12,7 +14,7 @@ import {
   CaptionStyleConfig,
 } from '../types/caption';
 import { formatTimecode } from '../utils/alignmentEngine';
-import { STYLE_PRESETS } from '../utils/captionRenderer';
+import { STYLE_PRESETS } from '../utils/captionPresets';
 
 interface InspectorPanelProps {
   cues: CaptionCue[];
@@ -22,6 +24,7 @@ interface InspectorPanelProps {
   styleConfig: CaptionStyleConfig;
   onSelectCue: (cueId: string) => void;
   onSeek: (timeSec: number) => void;
+  onAddCue: () => void;
   onUpdateCueText: (cueId: string, text: string) => void;
   onNudgeCue: (cueId: string, deltaStart: number, deltaEnd: number) => void;
   onSplitCue: (cueId: string) => void;
@@ -35,8 +38,10 @@ const PRESET_LIST: CaptionPresetId[] = [
   'simple',
   'lower-third',
   'word-highlight',
+  'tiktok-bounce',
   'kinetic-pop',
-  'minimal-box',
+  'typewriter-glow',
+  'broadcast-bar',
 ];
 
 const FONT_FAMILIES: CaptionFontFamily[] = [
@@ -48,9 +53,18 @@ const FONT_FAMILIES: CaptionFontFamily[] = [
 
 const MOTIONS: Array<{ id: CaptionMotionId; label: string }> = [
   { id: 'none', label: 'Simple (None)' },
+  { id: 'spring-pop', label: 'Spring Pop (Remotion)' },
+  { id: 'scale-bounce', label: 'Scale Bounce' },
   { id: 'fade-up', label: 'Fade Up' },
   { id: 'word-pop', label: 'Word Pop' },
   { id: 'slide-in', label: 'Slide In' },
+  { id: 'blur-reveal', label: 'Blur Reveal' },
+];
+
+const TEMPOS: Array<{ id: AnimationTempo; label: string }> = [
+  { id: 'snappy', label: 'Snappy' },
+  { id: 'smooth', label: 'Smooth' },
+  { id: 'bouncy', label: 'Bouncy' },
 ];
 
 export const InspectorPanel: React.FC<InspectorPanelProps> = ({
@@ -61,6 +75,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   styleConfig,
   onSelectCue,
   onSeek,
+  onAddCue,
   onUpdateCueText,
   onNudgeCue,
   onSplitCue,
@@ -111,30 +126,45 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
 
       {activeTab === 'timing' ? (
         <div className="flex-1 min-h-0 flex flex-col">
-          {/* Global Nudge Bar */}
-          {cues.length > 0 && (
-            <div className="px-4 py-2.5 border-b border-[#1E232E] flex items-center justify-between gap-2 bg-[#0F1219] shrink-0">
-              <span className="text-[11px] text-zinc-400 font-mono-tabular">
-                {cues.length} cues · {formatTimecode(durationSec)}
-              </span>
-              <div className="flex items-center gap-1.5">
+          {/* Global Bar */}
+          <div className="px-3.5 py-2.5 border-b border-[#1E232E] flex items-center justify-between gap-2 bg-[#0F1219] shrink-0">
+            <span className="text-[11px] text-zinc-400 font-mono-tabular whitespace-nowrap">
+              {cues.length} cues · {formatTimecode(durationSec).slice(0, 5)}
+            </span>
+            <div className="flex items-center gap-1 shrink-0">
+              {durationSec > 0 && (
                 <button
                   type="button"
-                  onClick={() => onShiftAllCues(-0.1)}
-                  className="px-2 py-1 text-[11px] font-mono-tabular rounded bg-[#181D27] hover:bg-[#222938] text-zinc-300 border border-[#272E3D] cursor-pointer whitespace-nowrap"
+                  onClick={onAddCue}
+                  title="Add caption cue at playhead"
+                  className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 border border-blue-500/40 cursor-pointer whitespace-nowrap"
                 >
-                  All -100ms
+                  <Plus className="w-3 h-3" aria-hidden="true" />
+                  Add Cue
                 </button>
-                <button
-                  type="button"
-                  onClick={() => onShiftAllCues(0.1)}
-                  className="px-2 py-1 text-[11px] font-mono-tabular rounded bg-[#181D27] hover:bg-[#222938] text-zinc-300 border border-[#272E3D] cursor-pointer whitespace-nowrap"
-                >
-                  All +100ms
-                </button>
-              </div>
+              )}
+              {cues.length > 0 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => onShiftAllCues(-0.1)}
+                    className="px-1.5 py-1 text-[11px] font-mono-tabular rounded bg-[#181D27] hover:bg-[#222938] text-zinc-300 border border-[#272E3D] cursor-pointer whitespace-nowrap"
+                    title="Shift all cues 100ms earlier"
+                  >
+                    -100ms
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onShiftAllCues(0.1)}
+                    className="px-1.5 py-1 text-[11px] font-mono-tabular rounded bg-[#181D27] hover:bg-[#222938] text-zinc-300 border border-[#272E3D] cursor-pointer whitespace-nowrap"
+                    title="Shift all cues 100ms later"
+                  >
+                    +100ms
+                  </button>
+                </>
+              )}
             </div>
-          )}
+          </div>
 
           {/* Cue List */}
           <div className="flex-1 overflow-y-auto divide-y divide-[#1D222D]">
@@ -144,8 +174,8 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                   No caption cues yet
                 </p>
                 <p className="text-[11px] text-zinc-500 leading-relaxed">
-                  Upload a video or load the sample project, enter your narration
-                  script, and click Align Captions to generate synchronized cues.
+                  Load a video or sample project, paste or auto-transcribe your
+                  script, and click Align Captions to generate timed cues.
                 </p>
               </div>
             ) : (
@@ -220,6 +250,31 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                       className="w-full rounded-md bg-[#0B0D12] border border-[#242A37] px-2.5 py-1.5 text-xs text-zinc-100 focus:outline-none focus:border-blue-500 resize-none leading-snug"
                     />
 
+                    {/* Per-word clickable sync scrubbers on selected cue */}
+                    {isSelected && cue.words.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-1">
+                        {cue.words.map((w) => {
+                          const wordLive =
+                            currentTime >= w.start && currentTime <= w.end;
+                          return (
+                            <button
+                              key={w.id}
+                              type="button"
+                              onClick={() => onSeek(w.start)}
+                              title={`Jump to "${w.text}" (${formatTimecode(w.start)})`}
+                              className={`px-1.5 py-0.5 rounded text-[10px] font-mono-tabular border transition-colors cursor-pointer ${
+                                wordLive
+                                  ? 'bg-blue-600/25 border-blue-500/60 text-blue-200'
+                                  : 'bg-[#0D1017] border-[#222938] text-zinc-400 hover:text-zinc-200'
+                              }`}
+                            >
+                              {w.text}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+
                     {/* Fine Nudge Controls */}
                     <div className="mt-2 flex items-center justify-between gap-2 text-[10px] font-mono-tabular">
                       <div className="flex items-center gap-1">
@@ -268,9 +323,9 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
           </div>
         </div>
       ) : (
-        /* Style & Motion Tab */
+        /* Style & Remotion Motion Tab */
         <div className="flex-1 overflow-y-auto p-4 space-y-5">
-          {/* Style Presets */}
+          {/* Presets */}
           <div className="space-y-2">
             <h3 className="text-xs font-semibold text-zinc-200">
               Caption Preset
@@ -300,9 +355,99 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
             </div>
           </div>
 
-          {/* Typography */}
+          {/* Remotion Motion & Tempo */}
           <div className="space-y-3 pt-3 border-t border-[#1E232E]">
-            <h3 className="text-xs font-semibold text-zinc-200">Typography</h3>
+            <h3 className="text-xs font-semibold text-zinc-200">
+              Remotion Animation
+            </h3>
+
+            <div>
+              <label
+                htmlFor="caption-motion-select"
+                className="block text-[11px] text-zinc-400 mb-1"
+              >
+                Entry &amp; Word Curve
+              </label>
+              <select
+                id="caption-motion-select"
+                value={styleConfig.motion}
+                onChange={(e) =>
+                  onStyleChange({
+                    ...styleConfig,
+                    motion: e.target.value as CaptionMotionId,
+                  })
+                }
+                className="w-full bg-[#0C0E14] border border-[#252B38] rounded-md px-2.5 py-1.5 text-xs text-zinc-100 focus:outline-none focus:border-blue-500"
+              >
+                {MOTIONS.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <span className="block text-[11px] text-zinc-400 mb-1.5">
+                Spring Tempo
+              </span>
+              <div className="grid grid-cols-3 gap-1 p-0.5 rounded-md bg-[#0B0D12] border border-[#222733]">
+                {TEMPOS.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() =>
+                      onStyleChange({ ...styleConfig, tempo: t.id })
+                    }
+                    className={`py-1 text-[11px] font-medium rounded transition-colors cursor-pointer ${
+                      styleConfig.tempo === t.id
+                        ? 'bg-[#1D2330] text-zinc-100'
+                        : 'text-zinc-400 hover:text-zinc-200'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {styleConfig.preset === 'tiktok-bounce' && (
+              <div>
+                <div className="flex items-center justify-between text-[11px] mb-1">
+                  <label
+                    htmlFor="combine-tokens-slider"
+                    className="text-zinc-400"
+                  >
+                    Word Group Window
+                  </label>
+                  <span className="font-mono-tabular text-zinc-300">
+                    {styleConfig.combineTokensMs}ms
+                  </span>
+                </div>
+                <input
+                  id="combine-tokens-slider"
+                  type="range"
+                  min={400}
+                  max={2400}
+                  step={100}
+                  value={styleConfig.combineTokensMs}
+                  onChange={(e) =>
+                    onStyleChange({
+                      ...styleConfig,
+                      combineTokensMs: Number(e.target.value),
+                    })
+                  }
+                  className="w-full studio-slider"
+                />
+              </div>
+            )}
+          </div>
+
+          {/* Typography & Placement */}
+          <div className="space-y-3 pt-3 border-t border-[#1E232E]">
+            <h3 className="text-xs font-semibold text-zinc-200">
+              Typography &amp; Placement
+            </h3>
 
             <div>
               <label
@@ -356,28 +501,6 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
               />
             </div>
 
-            <label className="flex items-center justify-between text-xs text-zinc-300 cursor-pointer pt-1">
-              <span>All Uppercase</span>
-              <input
-                type="checkbox"
-                checked={styleConfig.uppercase}
-                onChange={(e) =>
-                  onStyleChange({
-                    ...styleConfig,
-                    uppercase: e.target.checked,
-                  })
-                }
-                className="rounded border-zinc-600 bg-[#0C0E14] text-blue-600 focus:ring-blue-500"
-              />
-            </label>
-          </div>
-
-          {/* Position & Motion */}
-          <div className="space-y-3 pt-3 border-t border-[#1E232E]">
-            <h3 className="text-xs font-semibold text-zinc-200">
-              Placement &amp; Motion
-            </h3>
-
             <div>
               <span className="block text-[11px] text-zinc-400 mb-1.5">
                 Vertical Position
@@ -402,40 +525,29 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
               </div>
             </div>
 
-            <div>
-              <label
-                htmlFor="caption-motion-select"
-                className="block text-[11px] text-zinc-400 mb-1"
-              >
-                Entry &amp; Word Animation
-              </label>
-              <select
-                id="caption-motion-select"
-                value={styleConfig.motion}
+            <label className="flex items-center justify-between text-xs text-zinc-300 cursor-pointer pt-1">
+              <span>All Uppercase</span>
+              <input
+                type="checkbox"
+                checked={styleConfig.uppercase}
                 onChange={(e) =>
                   onStyleChange({
                     ...styleConfig,
-                    motion: e.target.value as CaptionMotionId,
+                    uppercase: e.target.checked,
                   })
                 }
-                className="w-full bg-[#0C0E14] border border-[#252B38] rounded-md px-2.5 py-1.5 text-xs text-zinc-100 focus:outline-none focus:border-blue-500"
-              >
-                {MOTIONS.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.label}
-                  </option>
-                ))}
-              </select>
-            </div>
+                className="rounded border-zinc-600 bg-[#0C0E14] text-blue-600 focus:ring-blue-500"
+              />
+            </label>
           </div>
 
-          {/* Colors & Backing */}
+          {/* Colors, Pill Highlight & Overlays */}
           <div className="space-y-3 pt-3 border-t border-[#1E232E]">
             <h3 className="text-xs font-semibold text-zinc-200">
-              Colors &amp; Contrast
+              Colors &amp; Motion Overlays
             </h3>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-2.5">
               <label className="flex items-center justify-between gap-2 text-[11px] text-zinc-400 bg-[#0C0E14] border border-[#252B38] rounded-md px-2.5 py-1.5">
                 <span>Text</span>
                 <input
@@ -453,7 +565,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
               </label>
 
               <label className="flex items-center justify-between gap-2 text-[11px] text-zinc-400 bg-[#0C0E14] border border-[#252B38] rounded-md px-2.5 py-1.5">
-                <span>Highlight</span>
+                <span>Accent</span>
                 <input
                   type="color"
                   aria-label="Active word highlight color"
@@ -467,6 +579,35 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                   className="w-5 h-5 rounded bg-transparent border-0 cursor-pointer"
                 />
               </label>
+            </div>
+
+            <div className="flex items-center justify-between gap-2">
+              <label className="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={styleConfig.useHighlightPill}
+                  onChange={(e) =>
+                    onStyleChange({
+                      ...styleConfig,
+                      useHighlightPill: e.target.checked,
+                    })
+                  }
+                  className="rounded border-zinc-600 bg-[#0C0E14] text-blue-600 focus:ring-blue-500"
+                />
+                <span>Active Word Pill</span>
+              </label>
+              <input
+                type="color"
+                aria-label="Active word pill color"
+                value={styleConfig.highlightBoxColor}
+                onChange={(e) =>
+                  onStyleChange({
+                    ...styleConfig,
+                    highlightBoxColor: e.target.value,
+                  })
+                }
+                className="w-6 h-5 rounded bg-transparent border-0 cursor-pointer"
+              />
             </div>
 
             <div>
@@ -519,6 +660,38 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                 }
                 className="w-full studio-slider"
               />
+            </div>
+
+            <div className="space-y-2 pt-1">
+              <label className="flex items-center justify-between text-xs text-zinc-300 cursor-pointer">
+                <span>Top Progress Bar</span>
+                <input
+                  type="checkbox"
+                  checked={styleConfig.showProgressBar}
+                  onChange={(e) =>
+                    onStyleChange({
+                      ...styleConfig,
+                      showProgressBar: e.target.checked,
+                    })
+                  }
+                  className="rounded border-zinc-600 bg-[#0C0E14] text-blue-600 focus:ring-blue-500"
+                />
+              </label>
+
+              <label className="flex items-center justify-between text-xs text-zinc-300 cursor-pointer">
+                <span>Voice Spectrum Bars</span>
+                <input
+                  type="checkbox"
+                  checked={styleConfig.showAudioBars}
+                  onChange={(e) =>
+                    onStyleChange({
+                      ...styleConfig,
+                      showAudioBars: e.target.checked,
+                    })
+                  }
+                  className="rounded border-zinc-600 bg-[#0C0E14] text-blue-600 focus:ring-blue-500"
+                />
+              </label>
             </div>
           </div>
         </div>

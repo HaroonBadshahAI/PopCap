@@ -2,6 +2,9 @@ import {
   AspectRatioMode,
   CaptionCue,
   CaptionStyleConfig,
+  EnvelopeData,
+  ExportContainerFormat,
+  ExportQualityConfig,
 } from '../types/caption';
 import {
   getTargetDimensions,
@@ -20,15 +23,59 @@ export interface ExportVideoParams {
   cues: CaptionCue[];
   style: CaptionStyleConfig;
   aspectMode: AspectRatioMode;
+  quality: ExportQualityConfig;
+  envelope?: EnvelopeData | null;
   onProgress: (ratio: number) => void;
   signal?: AbortSignal;
 }
 
+export interface ExportResult {
+  blob: Blob;
+  mimeType: string;
+  extension: ExportContainerFormat;
+}
+
+export function getSupportedVideoMimeType(
+  preferredFormat: ExportContainerFormat
+): { mimeType: string; extension: ExportContainerFormat } {
+  if (typeof MediaRecorder === 'undefined') {
+    return { mimeType: 'video/webm', extension: 'webm' };
+  }
+
+  if (preferredFormat === 'mp4') {
+    const mp4Candidates = [
+      'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+      'video/mp4;codecs=h264,aac',
+      'video/mp4',
+    ];
+    const mp4Match = mp4Candidates.find((m) => MediaRecorder.isTypeSupported(m));
+    if (mp4Match) {
+      return { mimeType: mp4Match, extension: 'mp4' };
+    }
+  }
+
+  const webmCandidates = [
+    'video/webm;codecs=vp9,opus',
+    'video/webm;codecs=vp8,opus',
+    'video/webm',
+  ];
+  const webmMatch = webmCandidates.find((m) => MediaRecorder.isTypeSupported(m));
+  return { mimeType: webmMatch || 'video/webm', extension: 'webm' };
+}
+
+export function isMp4SupportedInBrowser(): boolean {
+  if (typeof MediaRecorder === 'undefined') return false;
+  return (
+    MediaRecorder.isTypeSupported('video/mp4;codecs=avc1.42E01E,mp4a.40.2') ||
+    MediaRecorder.isTypeSupported('video/mp4')
+  );
+}
+
 /**
- * Renders the video frames + burned-in styled captions + synced audio track
- * into a downloadable WebM video completely inside the browser.
+ * Renders video frames + burned-in Remotion-styled captions + synced audio track
+ * at the user's chosen resolution, FPS, bitrate, and container format.
  */
-export async function exportCaptionedWebM({
+export async function exportCaptionedVideo({
   videoUrl,
   audioUrl,
   isSample,
@@ -38,9 +85,11 @@ export async function exportCaptionedWebM({
   cues,
   style,
   aspectMode,
+  quality,
+  envelope,
   onProgress,
   signal,
-}: ExportVideoParams): Promise<Blob> {
+}: ExportVideoParams): Promise<ExportResult> {
   if (typeof MediaRecorder === 'undefined') {
     throw new Error('Video export is not supported in this browser.');
   }
@@ -48,7 +97,8 @@ export async function exportCaptionedWebM({
   const { width, height } = getTargetDimensions(
     sourceWidth,
     sourceHeight,
-    aspectMode
+    aspectMode,
+    quality.resolution
   );
 
   const canvas = document.createElement('canvas');
@@ -57,12 +107,12 @@ export async function exportCaptionedWebM({
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Could not initialize 2D export canvas.');
 
-  const canvasStream = canvas.captureStream(30);
+  const canvasStream = canvas.captureStream(quality.fps);
 
-  // Set up offscreen media elements & audio routing
   const AudioCtx =
     window.AudioContext ||
-    (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    (window as unknown as { webkitAudioContext: typeof AudioContext })
+      .webkitAudioContext;
   const audioCtx = new AudioCtx();
   const dest = audioCtx.createMediaStreamDestination();
 
@@ -74,11 +124,12 @@ export async function exportCaptionedWebM({
     videoEl.src = videoUrl;
     videoEl.crossOrigin = 'anonymous';
     videoEl.playsInline = true;
-    videoEl.muted = !!audioUrl; // mute video if separate voiceover audio overrides it
+    videoEl.muted = !!audioUrl;
     await new Promise<void>((resolve, reject) => {
       if (!videoEl) return resolve();
       videoEl.onloadeddata = () => resolve();
-      videoEl.onerror = () => reject(new Error('Failed to load video for export.'));
+      videoEl.onerror = () =>
+        reject(new Error('Failed to load video for export.'));
     });
 
     if (!audioUrl) {
@@ -86,7 +137,7 @@ export async function exportCaptionedWebM({
         const src = audioCtx.createMediaElementSource(videoEl);
         src.connect(dest);
       } catch {
-        // Video may not contain an audio track; continue silent video export cleanly
+        // Video has no audio track; continue silent video export cleanly
       }
     }
   }
@@ -104,7 +155,7 @@ export async function exportCaptionedWebM({
       const src = audioCtx.createMediaElementSource(audioEl);
       src.connect(dest);
     } catch {
-      // Ignore if audio routing is unavailable
+      // Ignore if audio routing unavailable
     }
   }
 
@@ -113,24 +164,22 @@ export async function exportCaptionedWebM({
     ...dest.stream.getAudioTracks(),
   ]);
 
-  const mimeCandidates = [
-    'video/webm;codecs=vp9,opus',
-    'video/webm;codecs=vp8,opus',
-    'video/webm',
-  ];
-  const mimeType =
-    mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m)) || '';
+  const { mimeType, extension } = getSupportedVideoMimeType(quality.format);
+  const bps = quality.bitrateMbps * 1_000_000;
 
-  const recorder = mimeType
-    ? new MediaRecorder(combinedStream, { mimeType, videoBitsPerSecond: 4_500_000 })
-    : new MediaRecorder(combinedStream);
+  const recorder = MediaRecorder.isTypeSupported(mimeType)
+    ? new MediaRecorder(combinedStream, {
+        mimeType,
+        videoBitsPerSecond: bps,
+      })
+    : new MediaRecorder(combinedStream, { videoBitsPerSecond: bps });
 
   const chunks: BlobPart[] = [];
   recorder.ondataavailable = (e) => {
     if (e.data && e.data.size > 0) chunks.push(e.data);
   };
 
-  return new Promise<Blob>((resolve, reject) => {
+  return new Promise<ExportResult>((resolve, reject) => {
     let rafId = 0;
     let stopped = false;
 
@@ -164,7 +213,11 @@ export async function exportCaptionedWebM({
 
     recorder.onstop = () => {
       cleanup();
-      resolve(new Blob(chunks, { type: mimeType || 'video/webm' }));
+      resolve({
+        blob: new Blob(chunks, { type: mimeType }),
+        mimeType,
+        extension,
+      });
     };
 
     recorder.onerror = () => {
@@ -189,7 +242,18 @@ export async function exportCaptionedWebM({
         renderVideoElementFrame(ctx, videoEl, width, height);
       }
 
-      renderCaptionOverlay(ctx, width, height, elapsed, cues, style, false);
+      renderCaptionOverlay(
+        ctx,
+        width,
+        height,
+        elapsed,
+        cues,
+        style,
+        false,
+        durationSec,
+        envelope,
+        quality.fps
+      );
       onProgress(Math.min(0.99, elapsed / Math.max(0.1, durationSec)));
 
       const finished =
