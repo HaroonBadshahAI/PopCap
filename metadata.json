@@ -1,0 +1,6 @@
+{
+  "name": "Cadence — Deterministic Video Caption & Voiceover Studio",
+  "description": "Upload any video up to 90 seconds and your narration script to generate voiceover-aligned, styled captions using deterministic acoustic DSP—no AI required.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
