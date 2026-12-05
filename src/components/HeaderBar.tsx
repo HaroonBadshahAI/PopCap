@@ -1,4 +1,5 @@
 import React from 'react';
+import { PopCapLogo } from './PopCapLogo';
 
 export type InfoModalTab = 'engine' | 'shortcuts' | 'guide' | null;
 
@@ -6,6 +7,7 @@ interface HeaderBarProps {
   activeModal: InfoModalTab;
   onOpenModal: (tab: InfoModalTab) => void;
   onOpenExport: () => void;
+  onBackToLanding?: () => void;
   hasCues: boolean;
 }
 
@@ -13,41 +15,42 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   activeModal,
   onOpenModal,
   onOpenExport,
+  onBackToLanding,
   hasCues,
 }) => {
   return (
     <header className="h-14 px-6 border-b border-[#232329] bg-[#111114] flex items-center justify-between gap-8 shrink-0">
-      {/* Zone 1: Single-element PopCap wordmark */}
+      {/* Zone 1: Single-element PopCap wordmark with custom PC emblem */}
       <a
         href="#top"
         onClick={(e) => {
           e.preventDefault();
           onOpenModal(null);
+          onBackToLanding?.();
         }}
         className="inline-flex items-center gap-2.5 font-display text-[18px] font-extrabold tracking-tight text-[#F4F4F5] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#FF6A1A] rounded"
       >
-        <svg
-          width="22"
-          height="22"
-          viewBox="0 0 24 24"
-          fill="none"
-          aria-hidden="true"
-          className="shrink-0"
-        >
-          <rect width="24" height="24" rx="6" fill="#FF6A1A" />
-          <path
-            d="M8.5 7.25H13.5C15.57 7.25 17 8.58 17 10.5C17 12.42 15.57 13.75 13.5 13.75H11V16.75H8.5V7.25ZM11 11.65H13.25C14.1 11.65 14.62 11.2 14.62 10.5C14.62 9.8 14.1 9.35 13.25 9.35H11V11.65Z"
-            fill="#09090B"
-          />
-        </svg>
+        <PopCapLogo size={24} />
         PopCap
       </a>
 
-      {/* Zone 2: 4 concise single-line navigation links */}
+      {/* Zone 2: 5 concise single-line navigation links */}
       <nav
         aria-label="Primary navigation"
         className="hidden md:flex items-center gap-7 text-sm font-medium text-[#A1A1AA]"
       >
+        {onBackToLanding && (
+          <button
+            type="button"
+            onClick={() => {
+              onOpenModal(null);
+              onBackToLanding();
+            }}
+            className="py-1 transition-colors whitespace-nowrap shrink-0 hover:text-[#F4F4F5] focus-visible:outline-2 focus-visible:outline-[#FF6A1A] rounded cursor-pointer"
+          >
+            Overview
+          </button>
+        )}
         <button
           type="button"
           onClick={() => onOpenModal(null)}

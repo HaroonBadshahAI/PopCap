@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { MotionConfig } from 'motion/react';
 import {
   AlignmentOptions,
   AspectRatioMode,
   CaptionCue,
+  CaptionPresetId,
   CaptionStyleConfig,
   ExportFps,
   MAX_VIDEO_DURATION_SEC,
@@ -43,8 +45,20 @@ import { WaveformTimeline } from './components/WaveformTimeline';
 import { InspectorPanel } from './components/InspectorPanel';
 import { ExportModal } from './components/ExportModal';
 import { InfoModal } from './components/InfoModal';
+import { LandingPage } from './components/LandingPage';
+
+function getInitialViewMode(): 'landing' | 'studio' {
+  if (typeof window === 'undefined') return 'landing';
+  const params = new URLSearchParams(window.location.search);
+  return params.get('autostart') === '1' || params.get('studio') === '1'
+    ? 'studio'
+    : 'landing';
+}
 
 export default function App() {
+  const [viewMode, setViewMode] = useState<'landing' | 'studio'>(
+    getInitialViewMode
+  );
   const [media, setMedia] = useState<ProjectMedia | null>(null);
   const [scriptText, setScriptText] = useState('');
   const [options, setOptions] = useState<AlignmentOptions>(
@@ -178,6 +192,22 @@ export default function App() {
     setCues(aligned);
     setSelectedCueId(aligned[0]?.id ?? null);
   }, [options, revokePreviousUrls]);
+
+  const handleOpenStudio = useCallback(
+    (launchOpts?: { loadSample?: boolean; presetId?: CaptionPresetId }) => {
+      if (launchOpts?.presetId) {
+        setStyleConfig(STYLE_PRESETS[launchOpts.presetId].config);
+      }
+      if (launchOpts?.loadSample && !media) {
+        handleLoadSample();
+      }
+      setViewMode('studio');
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+      }
+    },
+    [handleLoadSample, media]
+  );
 
   const handleUploadVideo = useCallback(
     async (file: File) => {
@@ -598,134 +628,152 @@ export default function App() {
     syncMode,
   ]);
 
-  return (
-    <div className="min-h-screen lg:h-screen flex flex-col bg-[#09090B] text-[#F4F4F5]">
-      <HeaderBar
-        activeModal={infoModal}
-        onOpenModal={setInfoModal}
-        onOpenExport={() => setIsExportOpen(true)}
-        hasCues={cues.length > 0}
-      />
+  if (viewMode === 'landing') {
+    return (
+      <MotionConfig reducedMotion="user">
+        <LandingPage
+          onOpenStudio={handleOpenStudio}
+          onOpenInfoModal={setInfoModal}
+        />
+        <InfoModal tab={infoModal} onClose={() => setInfoModal(null)} />
+      </MotionConfig>
+    );
+  }
 
-      <main className="flex-1 min-h-0 flex flex-col lg:flex-row">
-        <MediaScriptPanel
-          media={media}
-          scriptText={scriptText}
-          onScriptChange={setScriptText}
-          options={options}
-          onOptionsChange={handleOptionsChange}
-          onUploadVideo={handleUploadVideo}
-          onUploadAudio={handleUploadAudio}
-          onLoadSample={handleLoadSample}
-          onRunAutoAlign={() => runAlignment(media, scriptText, options)}
-          onAutoTranscribe={handleAutoTranscribe}
-          onGenerateTimedSlots={handleGenerateTimedSlots}
-          transcriptionState={transcriptionState}
-          isAnalyzing={isAnalyzing}
-          syncMode={syncMode}
-          onSyncModeChange={setSyncMode}
-          tapMarkers={tapMarkers}
-          onStampTapMarker={handleStampTapMarker}
-          onResetTapMarkers={() => setTapMarkers([])}
-          onApplyTapMarkers={handleApplyTapMarkers}
-          errorMessage={errorMessage}
+  return (
+    <MotionConfig reducedMotion="user">
+      <div className="min-h-screen lg:h-screen flex flex-col bg-[#09090B] text-[#F4F4F5]">
+        <HeaderBar
+          activeModal={infoModal}
+          onOpenModal={setInfoModal}
+          onOpenExport={() => setIsExportOpen(true)}
+          onBackToLanding={() => {
+            setIsPlaying(false);
+            setViewMode('landing');
+          }}
+          hasCues={cues.length > 0}
         />
 
-        <div className="flex-1 min-w-0 min-h-0 flex flex-col">
-          <VideoStage
+        <main className="flex-1 min-h-0 flex flex-col lg:flex-row">
+          <MediaScriptPanel
             media={media}
-            cues={cues}
-            styleConfig={styleConfig}
-            aspectMode={aspectMode}
-            onAspectModeChange={setAspectMode}
-            showSafeZone={showSafeZone}
-            onToggleSafeZone={() => setShowSafeZone((s) => !s)}
-            currentTime={currentTime}
-            seekRequest={seekRequest}
-            isPlaying={isPlaying}
-            playbackRate={playbackRate}
-            volume={volume}
-            isMuted={isMuted}
-            isLooping={isLooping}
-            previewFps={previewFps}
-            onTimeUpdate={setCurrentTime}
-            onPlayStateChange={setIsPlaying}
-            onSeek={handleSeek}
-            onPlaybackRateChange={setPlaybackRate}
-            onVolumeChange={(v) => {
-              setVolume(v);
-              if (v > 0 && isMuted) setIsMuted(false);
-            }}
-            onToggleMute={() => setIsMuted((m) => !m)}
-            onToggleLoop={() => setIsLooping((l) => !l)}
-            onPreviewFpsChange={setPreviewFps}
-            onEnded={handleEnded}
+            scriptText={scriptText}
+            onScriptChange={setScriptText}
+            options={options}
+            onOptionsChange={handleOptionsChange}
+            onUploadVideo={handleUploadVideo}
+            onUploadAudio={handleUploadAudio}
             onLoadSample={handleLoadSample}
+            onRunAutoAlign={() => runAlignment(media, scriptText, options)}
+            onAutoTranscribe={handleAutoTranscribe}
+            onGenerateTimedSlots={handleGenerateTimedSlots}
+            transcriptionState={transcriptionState}
+            isAnalyzing={isAnalyzing}
+            syncMode={syncMode}
+            onSyncModeChange={setSyncMode}
+            tapMarkers={tapMarkers}
+            onStampTapMarker={handleStampTapMarker}
+            onResetTapMarkers={() => setTapMarkers([])}
+            onApplyTapMarkers={handleApplyTapMarkers}
+            errorMessage={errorMessage}
           />
 
-          <WaveformTimeline
-            media={media}
+          <div className="flex-1 min-w-0 min-h-0 flex flex-col">
+            <VideoStage
+              media={media}
+              cues={cues}
+              styleConfig={styleConfig}
+              aspectMode={aspectMode}
+              onAspectModeChange={setAspectMode}
+              showSafeZone={showSafeZone}
+              onToggleSafeZone={() => setShowSafeZone((s) => !s)}
+              currentTime={currentTime}
+              seekRequest={seekRequest}
+              isPlaying={isPlaying}
+              playbackRate={playbackRate}
+              volume={volume}
+              isMuted={isMuted}
+              isLooping={isLooping}
+              previewFps={previewFps}
+              onTimeUpdate={setCurrentTime}
+              onPlayStateChange={setIsPlaying}
+              onSeek={handleSeek}
+              onPlaybackRateChange={setPlaybackRate}
+              onVolumeChange={(v) => {
+                setVolume(v);
+                if (v > 0 && isMuted) setIsMuted(false);
+              }}
+              onToggleMute={() => setIsMuted((m) => !m)}
+              onToggleLoop={() => setIsLooping((l) => !l)}
+              onPreviewFpsChange={setPreviewFps}
+              onEnded={handleEnded}
+              onLoadSample={handleLoadSample}
+            />
+
+            <WaveformTimeline
+              media={media}
+              cues={cues}
+              selectedCueId={selectedCueId}
+              currentTime={currentTime}
+              onSeek={handleSeek}
+              onSelectCue={setSelectedCueId}
+              onUpdateCueBounds={handleUpdateCueBounds}
+            />
+          </div>
+
+          <InspectorPanel
             cues={cues}
             selectedCueId={selectedCueId}
             currentTime={currentTime}
-            onSeek={handleSeek}
+            durationSec={media?.durationSec ?? 0}
+            styleConfig={styleConfig}
             onSelectCue={setSelectedCueId}
-            onUpdateCueBounds={handleUpdateCueBounds}
-          />
-        </div>
-
-        <InspectorPanel
-          cues={cues}
-          selectedCueId={selectedCueId}
-          currentTime={currentTime}
-          durationSec={media?.durationSec ?? 0}
-          styleConfig={styleConfig}
-          onSelectCue={setSelectedCueId}
-          onSeek={handleSeek}
-          onAddCue={handleAddCue}
-          onUpdateCueText={(id, text) =>
-            setCues((prev) => updateCueText(prev, id, text))
-          }
-          onNudgeCue={(id, ds, de) =>
-            setCues((prev) =>
-              nudgeCue(prev, id, ds, de, media?.durationSec ?? 90)
-            )
-          }
-          onSplitCue={(id) => setCues((prev) => splitCue(prev, id))}
-          onMergeCue={(id) => setCues((prev) => mergeCueWithNext(prev, id))}
-          onDeleteCue={(id) => setCues((prev) => deleteCue(prev, id))}
-          onShiftAllCues={(delta) =>
-            setCues((prev) =>
-              shiftAllCues(prev, delta, media?.durationSec ?? 90)
-            )
-          }
-          onStyleChange={(nextStyle) => {
-            setStyleConfig(nextStyle);
-            const hasVisibleCue = cues.some(
-              (c) => currentTime >= c.start && currentTime <= c.end
-            );
-            if (!hasVisibleCue && cues.length > 0) {
-              const target =
-                cues.find((c) => c.id === selectedCueId) ?? cues[0];
-              handleSeek(
-                Number(((target.start + target.end) / 2).toFixed(3))
-              );
+            onSeek={handleSeek}
+            onAddCue={handleAddCue}
+            onUpdateCueText={(id, text) =>
+              setCues((prev) => updateCueText(prev, id, text))
             }
-          }}
+            onNudgeCue={(id, ds, de) =>
+              setCues((prev) =>
+                nudgeCue(prev, id, ds, de, media?.durationSec ?? 90)
+              )
+            }
+            onSplitCue={(id) => setCues((prev) => splitCue(prev, id))}
+            onMergeCue={(id) => setCues((prev) => mergeCueWithNext(prev, id))}
+            onDeleteCue={(id) => setCues((prev) => deleteCue(prev, id))}
+            onShiftAllCues={(delta) =>
+              setCues((prev) =>
+                shiftAllCues(prev, delta, media?.durationSec ?? 90)
+              )
+            }
+            onStyleChange={(nextStyle) => {
+              setStyleConfig(nextStyle);
+              const hasVisibleCue = cues.some(
+                (c) => currentTime >= c.start && currentTime <= c.end
+              );
+              if (!hasVisibleCue && cues.length > 0) {
+                const target =
+                  cues.find((c) => c.id === selectedCueId) ?? cues[0];
+                handleSeek(
+                  Number(((target.start + target.end) / 2).toFixed(3))
+                );
+              }
+            }}
+          />
+        </main>
+
+        <ExportModal
+          isOpen={isExportOpen}
+          onClose={() => setIsExportOpen(false)}
+          media={media}
+          cues={cues}
+          styleConfig={styleConfig}
+          aspectMode={aspectMode}
+          defaultFps={previewFps}
         />
-      </main>
 
-      <ExportModal
-        isOpen={isExportOpen}
-        onClose={() => setIsExportOpen(false)}
-        media={media}
-        cues={cues}
-        styleConfig={styleConfig}
-        aspectMode={aspectMode}
-        defaultFps={previewFps}
-      />
-
-      <InfoModal tab={infoModal} onClose={() => setInfoModal(null)} />
-    </div>
+        <InfoModal tab={infoModal} onClose={() => setInfoModal(null)} />
+      </div>
+    </MotionConfig>
   );
 }

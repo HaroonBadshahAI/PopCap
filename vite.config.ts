@@ -29,9 +29,22 @@ export default defineConfig(() => {
       },
     ],
     resolve: {
+      dedupe: ['react', 'react-dom'],
       alias: {
         '@': path.resolve(__dirname, '.'),
       },
+    },
+    optimizeDeps: {
+      include: [
+        'react',
+        'react-dom',
+        'react-dom/client',
+        'motion/react',
+        'lucide-react',
+        'remotion',
+        '@remotion/player',
+        '@remotion/captions',
+      ],
     },
     worker: {
       format: 'es' as const,
