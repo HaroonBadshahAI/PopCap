@@ -81,6 +81,14 @@ export interface CaptionStyleConfig {
 
 export type AspectRatioMode = 'original' | '16:9' | '9:16' | '1:1';
 
+export type SpeechModelId = 'tiny.en' | 'base';
+
+export interface TranscriptChunk {
+  text: string;
+  start: number;
+  end: number;
+}
+
 export interface ProjectMedia {
   id: string;
   name: string;
@@ -91,7 +99,9 @@ export interface ProjectMedia {
   height: number;
   isSample: boolean;
   sampleAudioBuffer?: AudioBuffer;
+  pcm16k?: Float32Array;
   waveformPeaks: Float32Array;
   envelope: EnvelopeData | null;
   speechSegments: SpeechSegment[];
+  transcriptChunks?: TranscriptChunk[];
 }

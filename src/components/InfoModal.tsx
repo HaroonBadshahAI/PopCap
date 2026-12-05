@@ -45,32 +45,34 @@ export const InfoModal: React.FC<InfoModalProps> = ({ tab, onClose }) => {
           {tab === 'engine' && (
             <>
               <p>
-                Because you provide the exact narration script, Cadence does not
-                need speech-recognition AI. Instead, it solves forced alignment
-                using deterministic signal processing directly in your browser:
+                Cadence combines free, zero-server browser audio intelligence so
+                you can caption any video whether or not you already wrote a
+                script:
               </p>
               <ol className="list-decimal pl-4 space-y-2 text-zinc-300">
                 <li>
                   <strong className="text-zinc-100">
-                    10ms Energy &amp; Consonant Flux Envelope:
+                    Free Local Speech Transcription (Optional):
                   </strong>{' '}
-                  Decodes PCM audio via Web Audio API and computes root-mean-square
-                  loudness plus high-frequency syllable onset flux.
+                  Click <em>Auto-Transcribe</em> to run open-source quantized
+                  Whisper (~40 MB, cached in browser) directly on your CPU via
+                  WebAssembly—zero API keys, zero paid servers, and word-level
+                  timestamps ready for quick manual edits.
                 </li>
                 <li>
                   <strong className="text-zinc-100">
-                    Adaptive Voice Activity Detection (VAD):
+                    Acoustic Voice Activity Detection (Zero AI):
                   </strong>{' '}
-                  Estimates the room noise floor and segments spoken phrases into
-                  highlighted speech islands separated by natural pauses.
+                  Web Audio API extracts a 10ms loudness &amp; consonant-flux
+                  envelope to isolate speech spans and silence pauses.
                 </li>
                 <li>
                   <strong className="text-zinc-100">
-                    Dynamic Programming Phrase Alignment:
+                    Hybrid Dynamic Programming Alignment:
                   </strong>{' '}
-                  Counts phonetic syllables and punctuation pauses in your script,
-                  aligning phrases monotonically across speech islands and snapping
-                  word boundaries to local energy valleys.
+                  When you edit or paste a script, Needleman-Wunsch fuzzy
+                  alignment + syllable weighting snaps your clean text directly
+                  onto exact spoken timestamps.
                 </li>
               </ol>
             </>

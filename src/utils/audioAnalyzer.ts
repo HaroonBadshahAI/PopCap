@@ -46,6 +46,26 @@ export function computeWaveformPeaks(
   return peaks;
 }
 
+export function resampleTo16kHz(
+  samples: Float32Array,
+  sourceRate: number
+): Float32Array {
+  if (sourceRate === 16000) return samples;
+  const targetRate = 16000;
+  const ratio = sourceRate / targetRate;
+  const outLength = Math.max(1, Math.floor(samples.length / ratio));
+  const out = new Float32Array(outLength);
+  for (let i = 0; i < outLength; i++) {
+    const pos = i * ratio;
+    const idx = Math.floor(pos);
+    const frac = pos - idx;
+    const s0 = samples[idx] ?? 0;
+    const s1 = samples[Math.min(samples.length - 1, idx + 1)] ?? s0;
+    out[i] = s0 + (s1 - s0) * frac;
+  }
+  return out;
+}
+
 /**
  * Decodes audio track from an uploaded video or audio File using the browser's Web Audio API.
  * Returns null envelope gracefully if the video contains no audio stream.
@@ -57,6 +77,7 @@ export async function analyzeMediaAudio(
   envelope: EnvelopeData | null;
   speechSegments: SpeechSegment[];
   waveformPeaks: Float32Array;
+  pcm16k?: Float32Array;
   durationSec: number;
   audioBuffer?: AudioBuffer;
 }> {
@@ -83,11 +104,13 @@ export async function analyzeMediaAudio(
     const envelope = extractEnvelopeFromSamples(mono, audioBuffer.sampleRate, 10);
     const speechSegments = detectSpeechSegments(envelope, options);
     const waveformPeaks = computeWaveformPeaks(mono, 360);
+    const pcm16k = resampleTo16kHz(mono, audioBuffer.sampleRate);
 
     return {
       envelope,
       speechSegments,
       waveformPeaks,
+      pcm16k,
       durationSec: audioBuffer.duration,
       audioBuffer,
     };
@@ -234,6 +257,7 @@ export function buildSampleProject(
   const envelope = extractEnvelopeFromSamples(samples, sampleRate, 10);
   const speechSegments = detectSpeechSegments(envelope, options);
   const waveformPeaks = computeWaveformPeaks(samples, 360);
+  const pcm16k = resampleTo16kHz(samples, sampleRate);
 
   return {
     script: SAMPLE_SCRIPT,
@@ -246,6 +270,7 @@ export function buildSampleProject(
       width: 1280,
       height: 720,
       isSample: true,
+      pcm16k,
       waveformPeaks,
       envelope,
       speechSegments,

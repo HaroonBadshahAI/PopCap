@@ -4,6 +4,7 @@ import {
   FileText,
   Film,
   Hand,
+  Mic,
   Sliders,
   Upload,
   Wand2,
@@ -12,6 +13,7 @@ import {
   AlignmentOptions,
   MAX_VIDEO_DURATION_SEC,
   ProjectMedia,
+  SpeechModelId,
 } from '../types/caption';
 import { formatTimecode } from '../utils/alignmentEngine';
 
@@ -25,6 +27,13 @@ interface MediaScriptPanelProps {
   onUploadAudio: (file: File) => void;
   onLoadSample: () => void;
   onRunAutoAlign: () => void;
+  onAutoTranscribe: (modelId: SpeechModelId) => void;
+  onGenerateTimedSlots: () => void;
+  transcriptionState: {
+    status: 'idle' | 'loading' | 'transcribing' | 'error';
+    progress: number;
+    message?: string;
+  };
   isAnalyzing: boolean;
   syncMode: 'auto' | 'tap';
   onSyncModeChange: (mode: 'auto' | 'tap') => void;
@@ -45,6 +54,9 @@ export const MediaScriptPanel: React.FC<MediaScriptPanelProps> = ({
   onUploadAudio,
   onLoadSample,
   onRunAutoAlign,
+  onAutoTranscribe,
+  onGenerateTimedSlots,
+  transcriptionState,
   isAnalyzing,
   syncMode,
   onSyncModeChange,
@@ -58,6 +70,11 @@ export const MediaScriptPanel: React.FC<MediaScriptPanelProps> = ({
   const audioInputRef = useRef<HTMLInputElement>(null);
   const scriptInputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
+  const [speechModel, setSpeechModel] = useState<SpeechModelId>('tiny.en');
+
+  const isTranscribing =
+    transcriptionState.status === 'loading' ||
+    transcriptionState.status === 'transcribing';
 
   const wordCount = scriptText.trim()
     ? scriptText.trim().split(/\s+/).length
@@ -289,18 +306,90 @@ export const MediaScriptPanel: React.FC<MediaScriptPanelProps> = ({
           </div>
         </div>
 
+        {/* Free In-Browser Voiceover Transcription (No Script Needed) */}
+        <div className="rounded-lg bg-[#151922] border border-[#242B3A] p-2.5 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-medium text-zinc-200">
+              No script? Auto-transcribe audio
+            </span>
+            <select
+              aria-label="Free local speech model"
+              value={speechModel}
+              onChange={(e) => setSpeechModel(e.target.value as SpeechModelId)}
+              disabled={isTranscribing}
+              className="bg-[#0C0E14] border border-[#272E3E] rounded px-1.5 py-0.5 text-[11px] text-zinc-300 focus:outline-none focus:border-blue-500 cursor-pointer"
+            >
+              <option value="tiny.en">English (~40 MB)</option>
+              <option value="base">Multilingual (~75 MB)</option>
+            </select>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => onAutoTranscribe(speechModel)}
+              disabled={!media?.pcm16k || isTranscribing}
+              className="flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium bg-[#1E2534] hover:bg-[#273044] text-zinc-100 border border-[#313B50] disabled:opacity-45 disabled:cursor-not-allowed transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <Mic className="w-3.5 h-3.5" aria-hidden="true" />
+              {transcriptionState.status === 'loading'
+                ? 'Loading Model...'
+                : transcriptionState.status === 'transcribing'
+                  ? 'Transcribing...'
+                  : 'Auto-Transcribe'}
+            </button>
+
+            <button
+              type="button"
+              onClick={onGenerateTimedSlots}
+              disabled={!media || isTranscribing}
+              title="Create editable pre-timed caption slots directly from voice pauses (0 MB download)"
+              className="px-2.5 py-1.5 rounded-md text-xs font-medium bg-[#181C26] hover:bg-[#212735] text-zinc-300 border border-[#2B3242] disabled:opacity-45 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Timed Slots
+            </button>
+          </div>
+
+          {isTranscribing && (
+            <div className="space-y-1">
+              <div className="flex items-center justify-between text-[10px] font-mono-tabular text-zinc-400">
+                <span>{transcriptionState.message || 'Preparing local Whisper...'}</span>
+                <span>{Math.round(transcriptionState.progress)}%</span>
+              </div>
+              <div className="h-1 w-full rounded-full bg-[#0C0E14] overflow-hidden">
+                <div
+                  className="h-full bg-blue-500 transition-all"
+                  style={{ width: `${Math.round(transcriptionState.progress)}%` }}
+                />
+              </div>
+            </div>
+          )}
+
+          {transcriptionState.status === 'error' && transcriptionState.message && (
+            <p className="text-[11px] text-amber-300 leading-snug">
+              {transcriptionState.message}
+            </p>
+          )}
+
+          <p className="text-[10px] text-zinc-500 leading-snug">
+            Runs free in your browser (no API key or server). Review and fix any
+            misheard words below.
+          </p>
+        </div>
+
         <textarea
           id="narration-script-input"
-          rows={6}
+          rows={5}
           value={scriptText}
           onChange={(e) => onScriptChange(e.target.value)}
-          placeholder="Paste your exact voiceover script here. Line breaks and punctuation help the engine split captions cleanly..."
+          placeholder="Paste your narration script here, or click Auto-Transcribe above to extract draft text + exact timestamps from your video..."
           className="w-full rounded-lg bg-[#0C0E14] border border-[#252B38] px-3 py-2.5 text-xs leading-relaxed text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-blue-500 resize-y"
         />
 
         <div className="flex items-center justify-between text-[11px] text-zinc-400 font-mono-tabular">
           <span>
             {wordCount} words · ~{estSpeechSec}s read
+            {media?.transcriptChunks?.length ? ' · Speech timestamps ready' : ''}
           </span>
           {scriptText.trim().length > 0 && (
             <button

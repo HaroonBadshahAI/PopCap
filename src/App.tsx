@@ -6,6 +6,7 @@ import {
   CaptionStyleConfig,
   MAX_VIDEO_DURATION_SEC,
   ProjectMedia,
+  SpeechModelId,
 } from './types/caption';
 import {
   DEFAULT_ALIGNMENT_OPTIONS,
@@ -25,6 +26,14 @@ import {
   buildSampleProject,
   readVideoMetadata,
 } from './utils/audioAnalyzer';
+import {
+  RawWhisperChunk,
+  buildCuesFromTranscript,
+  formatChunksToScript,
+  generateTimedSlotCues,
+  normalizeWhisperChunks,
+  reconcileTranscriptWithScript,
+} from './utils/transcriptReconciler';
 import { STYLE_PRESETS } from './utils/captionRenderer';
 import { HeaderBar, InfoModalTab } from './components/HeaderBar';
 import { MediaScriptPanel } from './components/MediaScriptPanel';
@@ -57,9 +66,16 @@ export default function App() {
 
   const [syncMode, setSyncMode] = useState<'auto' | 'tap'>('auto');
   const [tapMarkers, setTapMarkers] = useState<number[]>([]);
+  const [transcriptionState, setTranscriptionState] = useState<{
+    status: 'idle' | 'loading' | 'transcribing' | 'error';
+    progress: number;
+    message?: string;
+  }>({ status: 'idle', progress: 0 });
 
   const [infoModal, setInfoModal] = useState<InfoModalTab>(null);
   const [isExportOpen, setIsExportOpen] = useState(false);
+
+  const workerRef = useRef<Worker | null>(null);
 
   // Track object URLs to revoke cleanly when replaced
   const urlsRef = useRef<{ videoUrl?: string | null; audioUrl?: string | null }>(
@@ -78,10 +94,14 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    return () => revokePreviousUrls(false);
+    return () => {
+      revokePreviousUrls(false);
+      workerRef.current?.terminate();
+      workerRef.current = null;
+    };
   }, [revokePreviousUrls]);
 
-  // Run deterministic DSP alignment
+  // Run hybrid alignment (uses free Whisper word timestamps if available, else pure DSP VAD)
   const runAlignment = useCallback(
     (
       targetMedia: ProjectMedia | null,
@@ -104,13 +124,23 @@ export default function App() {
       };
       setMedia(updatedMedia);
 
-      const aligned = alignScriptToSpeechSegments(
-        text,
-        islands,
-        targetMedia.envelope,
-        targetMedia.durationSec,
-        opts
-      );
+      const aligned =
+        targetMedia.transcriptChunks && targetMedia.transcriptChunks.length > 0
+          ? reconcileTranscriptWithScript(
+              targetMedia.transcriptChunks,
+              text,
+              islands,
+              targetMedia.envelope,
+              targetMedia.durationSec,
+              opts
+            )
+          : alignScriptToSpeechSegments(
+              text,
+              islands,
+              targetMedia.envelope,
+              targetMedia.durationSec,
+              opts
+            );
       setCues(aligned);
       setSelectedCueId(aligned[0]?.id ?? null);
     },
@@ -178,12 +208,14 @@ export default function App() {
           width: meta.width,
           height: meta.height,
           isSample: false,
+          pcm16k: audioAnalysis.pcm16k,
           waveformPeaks: audioAnalysis.waveformPeaks,
           envelope: audioAnalysis.envelope,
           speechSegments: audioAnalysis.speechSegments,
         };
 
         setMedia(newMedia);
+        setTranscriptionState({ status: 'idle', progress: 0 });
 
         if (scriptText.trim()) {
           const aligned = alignScriptToSpeechSegments(
@@ -232,9 +264,11 @@ export default function App() {
           ? {
               ...media,
               audioUrl,
+              pcm16k: audioAnalysis.pcm16k,
               waveformPeaks: audioAnalysis.waveformPeaks,
               envelope: audioAnalysis.envelope,
               speechSegments: audioAnalysis.speechSegments,
+              transcriptChunks: undefined,
             }
           : {
               id: `aud-${Date.now()}`,
@@ -245,12 +279,14 @@ export default function App() {
               width: 1280,
               height: 720,
               isSample: false,
+              pcm16k: audioAnalysis.pcm16k,
               waveformPeaks: audioAnalysis.waveformPeaks,
               envelope: audioAnalysis.envelope,
               speechSegments: audioAnalysis.speechSegments,
             };
 
         setMedia(newMedia);
+        setTranscriptionState({ status: 'idle', progress: 0 });
 
         if (scriptText.trim()) {
           const aligned = alignScriptToSpeechSegments(
@@ -283,6 +319,143 @@ export default function App() {
       }
     },
     [media, runAlignment, scriptText, syncMode]
+  );
+
+  const handleGenerateTimedSlots = useCallback(() => {
+    if (!media) return;
+    const islands = media.envelope
+      ? detectSpeechSegments(media.envelope, options)
+      : media.speechSegments;
+    const { cues: slotCues, script } = generateTimedSlotCues(
+      islands,
+      media.durationSec
+    );
+    setScriptText(script);
+    setCues(slotCues);
+    setSelectedCueId(slotCues[0]?.id ?? null);
+    setTranscriptionState({ status: 'idle', progress: 0 });
+  }, [media, options]);
+
+  const handleAutoTranscribe = useCallback(
+    (modelId: SpeechModelId) => {
+      if (!media?.pcm16k) {
+        setTranscriptionState({
+          status: 'error',
+          progress: 0,
+          message: 'No audio stream found in this video to transcribe.',
+        });
+        return;
+      }
+
+      if (!workerRef.current) {
+        workerRef.current = new Worker(
+          new URL('./workers/whisperWorker.ts', import.meta.url),
+          { type: 'module' }
+        );
+      }
+
+      const trimStart = Math.max(0, options.trimStartSec || 0);
+      const trimEnd = Math.min(
+        media.durationSec,
+        options.trimEndSec ?? Math.min(media.durationSec, trimStart + MAX_VIDEO_DURATION_SEC)
+      );
+      const sIdx = Math.floor(trimStart * 16000);
+      const eIdx = Math.min(media.pcm16k.length, Math.ceil(trimEnd * 16000));
+      const slice = media.pcm16k.slice(sIdx, eIdx);
+
+      setTranscriptionState({
+        status: 'loading',
+        progress: 5,
+        message: 'Loading free local Whisper model...',
+      });
+
+      const worker = workerRef.current;
+      worker.onmessage = (
+        ev: MessageEvent<{
+          type: 'progress' | 'result' | 'error';
+          status?: string;
+          progress?: number;
+          text?: string;
+          chunks?: RawWhisperChunk[];
+          message?: string;
+        }>
+      ) => {
+        const msg = ev.data;
+        if (msg.type === 'progress') {
+          setTranscriptionState({
+            status: msg.status === 'transcribing' ? 'transcribing' : 'loading',
+            progress: msg.progress ?? 15,
+            message:
+              msg.status === 'transcribing'
+                ? 'Transcribing speech in browser...'
+                : 'Downloading speech weights (cached locally)...',
+          });
+        } else if (msg.type === 'result') {
+          const normalized = normalizeWhisperChunks(
+            msg.chunks || [],
+            media.durationSec,
+            trimStart
+          );
+
+          const updatedMedia: ProjectMedia = {
+            ...media,
+            transcriptChunks: normalized,
+          };
+          setMedia(updatedMedia);
+          setTranscriptionState({ status: 'idle', progress: 100 });
+
+          if (normalized.length > 0) {
+            if (!scriptText.trim()) {
+              const draftScript = formatChunksToScript(normalized);
+              setScriptText(draftScript);
+              const builtCues = buildCuesFromTranscript(
+                normalized,
+                options,
+                media.durationSec
+              );
+              setCues(builtCues);
+              setSelectedCueId(builtCues[0]?.id ?? null);
+            } else {
+              const hybridCues = reconcileTranscriptWithScript(
+                normalized,
+                scriptText,
+                media.speechSegments,
+                media.envelope,
+                media.durationSec,
+                options
+              );
+              setCues(hybridCues);
+              setSelectedCueId(hybridCues[0]?.id ?? null);
+            }
+          } else {
+            setTranscriptionState({
+              status: 'error',
+              progress: 0,
+              message:
+                'No clear speech words detected. Try Timed Slots or paste your script.',
+            });
+          }
+        } else if (msg.type === 'error') {
+          setTranscriptionState({
+            status: 'error',
+            progress: 0,
+            message:
+              msg.message ||
+              'Could not load Whisper weights. Check connection or use Timed Slots.',
+          });
+        }
+      };
+
+      worker.postMessage(
+        {
+          type: 'transcribe',
+          audio: slice,
+          modelId,
+        },
+        [slice.buffer]
+      );
+    },
+    [media, options, scriptText]
   );
 
   const handleStampTapMarker = useCallback(() => {
@@ -409,6 +582,9 @@ export default function App() {
           onUploadAudio={handleUploadAudio}
           onLoadSample={handleLoadSample}
           onRunAutoAlign={() => runAlignment(media, scriptText, options)}
+          onAutoTranscribe={handleAutoTranscribe}
+          onGenerateTimedSlots={handleGenerateTimedSlots}
+          transcriptionState={transcriptionState}
           isAnalyzing={isAnalyzing}
           syncMode={syncMode}
           onSyncModeChange={setSyncMode}
