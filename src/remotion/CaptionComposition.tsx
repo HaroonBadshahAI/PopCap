@@ -28,10 +28,10 @@ export interface CaptionCompositionProps extends Record<string, unknown> {
 }
 
 const SAMPLE_PALETTES = [
-  { a: '#0F172A', b: '#1E293B', accent: '#3B82F6', label: '01 · Media Ingestion' },
-  { a: '#111827', b: '#1F2937', accent: '#0EA5E9', label: '02 · Acoustic Onset VAD' },
-  { a: '#131620', b: '#1E2233', accent: '#6366F1', label: '03 · Syllable Alignment' },
-  { a: '#0D131A', b: '#182430', accent: '#10B981', label: '04 · Remotion Motion' },
+  { a: '#09090B', b: '#17171B', accent: '#FF6A1A', label: '01 · Media Ingestion' },
+  { a: '#0C0C0F', b: '#17171B', accent: '#FF8040', label: '02 · Acoustic Onset VAD' },
+  { a: '#09090B', b: '#1F1F24', accent: '#FFD23F', label: '03 · Syllable Alignment' },
+  { a: '#0C0C0F', b: '#17171B', accent: '#34D399', label: '04 · Remotion Motion' },
 ];
 
 const SampleMotionBackdrop: React.FC<{ durationSec: number }> = ({
@@ -358,7 +358,7 @@ export const CaptionComposition: React.FC<CaptionCompositionProps> = ({
   const bgHex = styleConfig.bgColor.replace('#', '');
   const bgInt = parseInt(bgHex.length === 3 ? bgHex.split('').map((c) => c + c).join('') : bgHex, 16);
   const bgRgba = Number.isNaN(bgInt)
-    ? `rgba(9, 11, 16, ${styleConfig.bgOpacity})`
+    ? `rgba(18, 18, 20, ${styleConfig.bgOpacity})`
     : `rgba(${(bgInt >> 16) & 255}, ${(bgInt >> 8) & 255}, ${bgInt & 255}, ${styleConfig.bgOpacity})`;
 
   const progressRatio = interpolate(
@@ -396,7 +396,7 @@ export const CaptionComposition: React.FC<CaptionCompositionProps> = ({
       : `translate3d(${translateX}px, ${translateY}px, 0) scale(${blockScale})`;
 
   return (
-    <AbsoluteFill style={{ backgroundColor: '#07090D' }}>
+    <AbsoluteFill style={{ backgroundColor: '#09090B' }}>
       {/* Base Media Layer */}
       {media.isSample || !media.videoUrl ? (
         <SampleMotionBackdrop durationSec={media.durationSec} />
@@ -453,8 +453,8 @@ export const CaptionComposition: React.FC<CaptionCompositionProps> = ({
             gap: Math.max(3, Math.round(4 * scaleFactor)),
             padding: `${Math.round(6 * scaleFactor)}px ${Math.round(12 * scaleFactor)}px`,
             borderRadius: Math.round(8 * scaleFactor),
-            backgroundColor: 'rgba(9, 11, 16, 0.55)',
-            border: '1px solid rgba(255,255,255,0.1)',
+            backgroundColor: 'rgba(18, 18, 20, 0.72)',
+            border: '1px solid rgba(255,255,255,0.12)',
             zIndex: 12,
           }}
         >
@@ -487,7 +487,7 @@ export const CaptionComposition: React.FC<CaptionCompositionProps> = ({
             right: '8%',
             top: '8%',
             bottom: '8%',
-            border: '1.5px dashed rgba(59, 130, 246, 0.55)',
+            border: '1.5px dashed rgba(255, 106, 26, 0.6)',
             pointerEvents: 'none',
             zIndex: 30,
           }}
@@ -585,7 +585,7 @@ export const CaptionComposition: React.FC<CaptionCompositionProps> = ({
                   key={`${activeTokensInfo.key}-${idx}`}
                   style={{
                     display: 'inline-block',
-                    fontFamily: `"${styleConfig.fontFamily}", "Plus Jakarta Sans", sans-serif`,
+                    fontFamily: `"${styleConfig.fontFamily}", "InterDisplay", "Inter", sans-serif`,
                     fontSize,
                     fontWeight: styleConfig.fontWeight,
                     lineHeight: 1.24,
@@ -602,7 +602,7 @@ export const CaptionComposition: React.FC<CaptionCompositionProps> = ({
                       : 'transparent',
                     WebkitTextStroke:
                       strokePx > 0
-                        ? `${strokePx * 2}px #07090D`
+                        ? `${strokePx * 2}px #09090B`
                         : undefined,
                     paintOrder: 'stroke fill',
                     textShadow: `0 ${Math.round(2 * scaleFactor)}px ${Math.round(8 * scaleFactor)}px rgba(0, 0, 0, 0.72)`,

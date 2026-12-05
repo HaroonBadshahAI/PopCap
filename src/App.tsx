@@ -599,7 +599,7 @@ export default function App() {
   ]);
 
   return (
-    <div className="min-h-screen lg:h-screen flex flex-col bg-[#0B0D12] text-zinc-100">
+    <div className="min-h-screen lg:h-screen flex flex-col bg-[#09090B] text-[#F4F4F5]">
       <HeaderBar
         activeModal={infoModal}
         onOpenModal={setInfoModal}

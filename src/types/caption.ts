@@ -69,6 +69,7 @@ export type CaptionMotionId =
 export type AnimationTempo = 'snappy' | 'smooth' | 'bouncy';
 
 export type CaptionFontFamily =
+  | 'InterDisplay'
   | 'Plus Jakarta Sans'
   | 'Outfit'
   | 'Oswald'
@@ -78,7 +79,7 @@ export interface CaptionStyleConfig {
   preset: CaptionPresetId;
   fontFamily: CaptionFontFamily;
   fontSize: number; // Base px at 720p height
-  fontWeight: 500 | 600 | 700;
+  fontWeight: 500 | 600 | 700 | 800;
   position: 'bottom' | 'center' | 'top';
   marginY: number; // percentage from edge (4..30)
   textColor: string;

@@ -34,7 +34,7 @@ function hexToRgba(hex: string, alpha: number): string {
           .join('')
       : clean;
   const num = parseInt(full, 16);
-  if (Number.isNaN(num)) return `rgba(9, 11, 16, ${alpha})`;
+  if (Number.isNaN(num)) return `rgba(18, 18, 20, ${alpha})`;
   const r = (num >> 16) & 255;
   const g = (num >> 8) & 255;
   const b = num & 255;
@@ -57,10 +57,10 @@ export function renderSampleVideoScene(
   const sceneIdx = Math.min(3, Math.floor(currentTime / 3.9));
 
   const palettes = [
-    { a: '#0F172A', b: '#1E293B', accent: '#3B82F6', label: '01 · Media Ingestion' },
-    { a: '#111827', b: '#1F2937', accent: '#0EA5E9', label: '02 · Acoustic Onset VAD' },
-    { a: '#131620', b: '#1E2233', accent: '#6366F1', label: '03 · Syllable Alignment' },
-    { a: '#0D131A', b: '#182430', accent: '#10B981', label: '04 · Remotion Motion' },
+    { a: '#09090B', b: '#17171B', accent: '#FF6A1A', label: '01 · Media Ingestion' },
+    { a: '#0C0C0F', b: '#17171B', accent: '#FF8040', label: '02 · Acoustic Onset VAD' },
+    { a: '#09090B', b: '#1F1F24', accent: '#FFD23F', label: '03 · Syllable Alignment' },
+    { a: '#0C0C0F', b: '#17171B', accent: '#34D399', label: '04 · Remotion Motion' },
   ];
 
   const pal = palettes[sceneIdx];
@@ -169,7 +169,7 @@ export function renderVideoElementFrame(
   canvasWidth: number,
   canvasHeight: number
 ): void {
-  ctx.fillStyle = '#07090D';
+  ctx.fillStyle = '#09090B';
   ctx.fillRect(0, 0, canvasWidth, canvasHeight);
 
   if (video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) {
@@ -246,8 +246,8 @@ export function renderCaptionOverlay(
         : Math.round(24 * scaleFactor);
 
     ctx.save();
-    ctx.fillStyle = 'rgba(9, 11, 16, 0.55)';
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+    ctx.fillStyle = 'rgba(18, 18, 20, 0.72)';
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.roundRect(pillX, pillY, pillW, pillH, Math.round(8 * scaleFactor));
@@ -269,7 +269,7 @@ export function renderCaptionOverlay(
 
   if (showSafeZone) {
     ctx.save();
-    ctx.strokeStyle = 'rgba(59, 130, 246, 0.45)';
+    ctx.strokeStyle = 'rgba(255, 106, 26, 0.6)';
     ctx.setLineDash([6, 6]);
     ctx.lineWidth = 1.5;
     const padX = width * 0.08;
@@ -321,7 +321,7 @@ export function renderCaptionOverlay(
   const maxWidth = width * 0.82;
 
   ctx.save();
-  ctx.font = `${style.fontWeight} ${fontSize}px "${style.fontFamily}", "Plus Jakarta Sans", sans-serif`;
+  ctx.font = `${style.fontWeight} ${fontSize}px "${style.fontFamily}", "InterDisplay", "Inter", sans-serif`;
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
 
@@ -508,7 +508,7 @@ export function renderCaptionOverlay(
       if (style.strokeWidth > 0) {
         ctx.lineWidth = style.strokeWidth * 2 * scaleFactor;
         ctx.lineJoin = 'round';
-        ctx.strokeStyle = '#07090D';
+        ctx.strokeStyle = '#09090B';
         ctx.strokeText(word.text, 0, 0);
       }
 

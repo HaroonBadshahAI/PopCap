@@ -16,30 +16,44 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   hasCues,
 }) => {
   return (
-    <header className="h-14 px-6 border-b border-[#222733] bg-[#0E1016] flex items-center justify-between gap-8 shrink-0">
-      {/* Zone 1: Single-line brand wordmark */}
+    <header className="h-14 px-6 border-b border-[#232329] bg-[#111114] flex items-center justify-between gap-8 shrink-0">
+      {/* Zone 1: Single-element PopCap wordmark */}
       <a
         href="#top"
         onClick={(e) => {
           e.preventDefault();
           onOpenModal(null);
         }}
-        className="font-display text-lg font-bold tracking-tight text-zinc-100 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-blue-500 rounded"
+        className="inline-flex items-center gap-2.5 font-display text-[18px] font-extrabold tracking-tight text-[#F4F4F5] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#FF6A1A] rounded"
       >
-        Cadence
+        <svg
+          width="22"
+          height="22"
+          viewBox="0 0 24 24"
+          fill="none"
+          aria-hidden="true"
+          className="shrink-0"
+        >
+          <rect width="24" height="24" rx="6" fill="#FF6A1A" />
+          <path
+            d="M8.5 7.25H13.5C15.57 7.25 17 8.58 17 10.5C17 12.42 15.57 13.75 13.5 13.75H11V16.75H8.5V7.25ZM11 11.65H13.25C14.1 11.65 14.62 11.2 14.62 10.5C14.62 9.8 14.1 9.35 13.25 9.35H11V11.65Z"
+            fill="#09090B"
+          />
+        </svg>
+        PopCap
       </a>
 
       {/* Zone 2: 4 concise single-line navigation links */}
       <nav
         aria-label="Primary navigation"
-        className="hidden md:flex items-center gap-7 text-sm font-medium text-zinc-400"
+        className="hidden md:flex items-center gap-7 text-sm font-medium text-[#A1A1AA]"
       >
         <button
           type="button"
           onClick={() => onOpenModal(null)}
-          className={`py-1 transition-colors whitespace-nowrap shrink-0 hover:text-zinc-100 focus-visible:outline-2 focus-visible:outline-blue-500 rounded cursor-pointer ${
+          className={`py-1 transition-colors whitespace-nowrap shrink-0 hover:text-[#F4F4F5] focus-visible:outline-2 focus-visible:outline-[#FF6A1A] rounded cursor-pointer ${
             activeModal === null
-              ? 'text-zinc-100 underline underline-offset-8 decoration-blue-500 decoration-2'
+              ? 'text-[#F4F4F5] underline underline-offset-8 decoration-[#FF6A1A] decoration-2'
               : ''
           }`}
         >
@@ -48,9 +62,9 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
         <button
           type="button"
           onClick={() => onOpenModal('engine')}
-          className={`py-1 transition-colors whitespace-nowrap shrink-0 hover:text-zinc-100 focus-visible:outline-2 focus-visible:outline-blue-500 rounded cursor-pointer ${
+          className={`py-1 transition-colors whitespace-nowrap shrink-0 hover:text-[#F4F4F5] focus-visible:outline-2 focus-visible:outline-[#FF6A1A] rounded cursor-pointer ${
             activeModal === 'engine'
-              ? 'text-zinc-100 underline underline-offset-8 decoration-blue-500 decoration-2'
+              ? 'text-[#F4F4F5] underline underline-offset-8 decoration-[#FF6A1A] decoration-2'
               : ''
           }`}
         >
@@ -59,9 +73,9 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
         <button
           type="button"
           onClick={() => onOpenModal('shortcuts')}
-          className={`py-1 transition-colors whitespace-nowrap shrink-0 hover:text-zinc-100 focus-visible:outline-2 focus-visible:outline-blue-500 rounded cursor-pointer ${
+          className={`py-1 transition-colors whitespace-nowrap shrink-0 hover:text-[#F4F4F5] focus-visible:outline-2 focus-visible:outline-[#FF6A1A] rounded cursor-pointer ${
             activeModal === 'shortcuts'
-              ? 'text-zinc-100 underline underline-offset-8 decoration-blue-500 decoration-2'
+              ? 'text-[#F4F4F5] underline underline-offset-8 decoration-[#FF6A1A] decoration-2'
               : ''
           }`}
         >
@@ -70,9 +84,9 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
         <button
           type="button"
           onClick={() => onOpenModal('guide')}
-          className={`py-1 transition-colors whitespace-nowrap shrink-0 hover:text-zinc-100 focus-visible:outline-2 focus-visible:outline-blue-500 rounded cursor-pointer ${
+          className={`py-1 transition-colors whitespace-nowrap shrink-0 hover:text-[#F4F4F5] focus-visible:outline-2 focus-visible:outline-[#FF6A1A] rounded cursor-pointer ${
             activeModal === 'guide'
-              ? 'text-zinc-100 underline underline-offset-8 decoration-blue-500 decoration-2'
+              ? 'text-[#F4F4F5] underline underline-offset-8 decoration-[#FF6A1A] decoration-2'
               : ''
           }`}
         >
@@ -86,7 +100,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           type="button"
           onClick={onOpenExport}
           disabled={!hasCues}
-          className="px-4 py-2 text-xs font-semibold rounded-lg bg-blue-600 text-white hover:bg-blue-500 disabled:bg-zinc-800 disabled:text-zinc-500 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-blue-400"
+          className="px-4 py-2 text-xs font-semibold rounded-lg bg-[#FF6A1A] text-[#09090B] hover:bg-[#FF8040] disabled:bg-[#17171B] disabled:text-[#71717A] disabled:border disabled:border-[#232329] disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#FF8040]"
         >
           Export
         </button>

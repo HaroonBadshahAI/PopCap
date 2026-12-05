@@ -237,11 +237,11 @@ export const VideoStage: React.FC<VideoStageProps> = ({
   return (
     <section
       aria-label="Video preview stage"
-      className="flex-1 min-h-0 flex flex-col bg-[#0B0D12]"
+      className="flex-1 min-h-0 flex flex-col bg-[#09090B]"
     >
       {/* Top Stage Controls */}
-      <div className="min-h-11 px-3 sm:px-4 py-1.5 border-b border-[#202531] bg-[#0F1219] flex flex-wrap items-center justify-between gap-2 shrink-0">
-        <div className="flex items-center gap-1 p-0.5 rounded-md bg-[#0A0C10] border border-[#222733]">
+      <div className="min-h-11 px-3 sm:px-4 py-1.5 border-b border-[#232329] bg-[#111114] flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div className="flex items-center gap-1 p-0.5 rounded-md bg-[#09090B] border border-[#232329]">
           {ASPECT_OPTIONS.map((opt) => (
             <button
               key={opt.id}
@@ -249,8 +249,8 @@ export const VideoStage: React.FC<VideoStageProps> = ({
               onClick={() => onAspectModeChange(opt.id)}
               className={`px-2.5 py-1 text-[11px] font-medium rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 aspectMode === opt.id
-                  ? 'bg-[#1D2330] text-zinc-100'
-                  : 'text-zinc-400 hover:text-zinc-200'
+                  ? 'bg-[#1F1F24] text-[#F4F4F5]'
+                  : 'text-[#71717A] hover:text-[#A1A1AA]'
               }`}
             >
               {opt.label}
@@ -260,7 +260,7 @@ export const VideoStage: React.FC<VideoStageProps> = ({
 
         <div className="flex items-center gap-2 min-w-0">
           {activeCue && (
-            <span className="hidden xl:inline text-xs text-zinc-400 truncate max-w-[280px]">
+            <span className="hidden xl:inline text-xs text-[#A1A1AA] truncate max-w-[280px]">
               Cue #{activeCue.index} · {activeCue.text}
             </span>
           )}
@@ -272,7 +272,7 @@ export const VideoStage: React.FC<VideoStageProps> = ({
               onPreviewFpsChange(Number(e.target.value) as ExportFps)
             }
             disabled={!media}
-            className="bg-[#151922] border border-[#252B38] text-zinc-300 text-[11px] font-mono-tabular rounded-md px-2 py-1 focus:outline-none focus:border-blue-500 cursor-pointer disabled:opacity-40"
+            className="bg-[#17171B] border border-[#303038] text-[#F4F4F5] text-[11px] font-mono-tabular rounded-md px-2 py-1 focus:outline-none focus:border-[#FF6A1A] cursor-pointer disabled:opacity-40"
           >
             <option value={30}>30 fps</option>
             <option value={60}>60 fps</option>
@@ -284,8 +284,8 @@ export const VideoStage: React.FC<VideoStageProps> = ({
             aria-pressed={showSafeZone}
             className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               showSafeZone
-                ? 'bg-blue-600/15 border-blue-500/50 text-blue-300'
-                : 'bg-[#151922] border-[#252B38] text-zinc-400 hover:text-zinc-200'
+                ? 'bg-[#FF6A1A]/14 border-[#FF6A1A]/50 text-[#FF6A1A]'
+                : 'bg-[#17171B] border-[#303038] text-[#A1A1AA] hover:text-[#F4F4F5]'
             }`}
           >
             <Shield className="w-3 h-3" aria-hidden="true" />
@@ -298,7 +298,7 @@ export const VideoStage: React.FC<VideoStageProps> = ({
             disabled={!media}
             aria-label="Toggle fullscreen preview"
             title="Fullscreen player"
-            className="p-1.5 rounded-md bg-[#151922] border border-[#252B38] text-zinc-400 hover:text-zinc-100 disabled:opacity-40 transition-colors cursor-pointer"
+            className="p-1.5 rounded-md bg-[#17171B] border border-[#303038] text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-[#1F1F24] disabled:opacity-40 transition-colors cursor-pointer"
           >
             <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
@@ -306,11 +306,11 @@ export const VideoStage: React.FC<VideoStageProps> = ({
       </div>
 
       {/* Main Remotion Player Viewport */}
-      <div className="flex-1 min-h-[250px] p-4 flex items-center justify-center overflow-hidden relative bg-[#080A0E]">
+      <div className="flex-1 min-h-[250px] p-4 flex items-center justify-center overflow-hidden relative bg-[#09090B]">
         {media && inputProps ? (
           <div
             data-testid="remotion-stage-container"
-            className="relative max-w-full max-h-full rounded-lg overflow-hidden border border-[#222835] bg-black shadow-2xl flex items-center justify-center"
+            className="relative max-w-full max-h-full rounded-lg overflow-hidden border border-[#232329] bg-black shadow-2xl flex items-center justify-center"
             style={{
               aspectRatio: `${targetDims.width} / ${targetDims.height}`,
               height: aspectMode === '9:16' ? '100%' : 'auto',
@@ -344,11 +344,11 @@ export const VideoStage: React.FC<VideoStageProps> = ({
             />
           </div>
         ) : (
-          <div className="max-w-md text-center space-y-3 p-6 rounded-xl border border-[#222733] bg-[#11141B]">
-            <h1 className="font-display text-lg font-semibold text-zinc-100">
-              Caption &amp; Voiceover Studio
+          <div className="max-w-md text-center space-y-3.5 p-7 rounded-xl border border-[#232329] bg-[#111114]">
+            <h1 className="font-display text-xl font-extrabold tracking-tight text-[#F4F4F5] text-balance">
+              PopCap Caption Studio
             </h1>
-            <p className="text-xs text-zinc-400 leading-relaxed">
+            <p className="text-xs text-[#A1A1AA] leading-relaxed">
               Upload any video up to 1:30 and paste your script—or auto-transcribe
               directly in-browser. Animate and preview captions in real time with
               Remotion, then export in HD or Full HD.
@@ -356,7 +356,7 @@ export const VideoStage: React.FC<VideoStageProps> = ({
             <button
               type="button"
               onClick={onLoadSample}
-              className="px-4 py-2 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white transition-colors cursor-pointer whitespace-nowrap"
+              className="px-4 py-2 rounded-lg text-xs font-semibold bg-[#FF6A1A] hover:bg-[#FF8040] text-[#09090B] transition-colors cursor-pointer whitespace-nowrap"
             >
               Load Sample Project
             </button>
@@ -365,7 +365,7 @@ export const VideoStage: React.FC<VideoStageProps> = ({
       </div>
 
       {/* Cue-Aware Scrubber Strip */}
-      <div className="px-4 pt-2 pb-1 bg-[#0F1219] border-t border-[#202531] shrink-0">
+      <div className="px-4 pt-2 pb-1 bg-[#111114] border-t border-[#232329] shrink-0">
         <div
           ref={scrubberRef}
           role="slider"
@@ -385,7 +385,7 @@ export const VideoStage: React.FC<VideoStageProps> = ({
             window.addEventListener('pointermove', onMove);
             window.addEventListener('pointerup', onUp);
           }}
-          className={`relative h-2 rounded-full bg-[#191E2A] overflow-hidden ${
+          className={`relative h-2 rounded-full bg-[#1F1F24] overflow-hidden ${
             media ? 'cursor-pointer' : 'opacity-40'
           }`}
         >
@@ -400,21 +400,21 @@ export const VideoStage: React.FC<VideoStageProps> = ({
               return (
                 <div
                   key={cue.id}
-                  className="absolute top-0 bottom-0 bg-blue-400/25 pointer-events-none"
+                  className="absolute top-0 bottom-0 bg-[#FF6A1A]/25 pointer-events-none"
                   style={{ left: `${left}%`, width: `${width}%` }}
                 />
               );
             })}
           {/* Active progress fill */}
           <div
-            className="absolute top-0 bottom-0 left-0 bg-blue-500 pointer-events-none"
+            className="absolute top-0 bottom-0 left-0 bg-[#FF6A1A] pointer-events-none"
             style={{ width: `${progressPct}%` }}
           />
         </div>
       </div>
 
       {/* Rich Transport Controls */}
-      <div className="min-h-11 px-3 sm:px-4 py-1.5 bg-[#0F1219] flex flex-wrap items-center justify-between gap-2 shrink-0">
+      <div className="min-h-11 px-3 sm:px-4 py-1.5 bg-[#111114] flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-1">
           <button
             type="button"
@@ -422,7 +422,7 @@ export const VideoStage: React.FC<VideoStageProps> = ({
             disabled={!media}
             aria-label="Step back 1 second"
             title="Back 1s"
-            className="p-1.5 rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-[#1B202B] disabled:opacity-40 transition-colors cursor-pointer"
+            className="p-1.5 rounded-md text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-[#1F1F24] disabled:opacity-40 transition-colors cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
@@ -433,7 +433,7 @@ export const VideoStage: React.FC<VideoStageProps> = ({
             disabled={!media}
             aria-label="Previous frame"
             title="Previous frame (-1f)"
-            className="p-1.5 rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-[#1B202B] disabled:opacity-40 transition-colors cursor-pointer"
+            className="p-1.5 rounded-md text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-[#1F1F24] disabled:opacity-40 transition-colors cursor-pointer"
           >
             <ChevronLeft className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -443,7 +443,7 @@ export const VideoStage: React.FC<VideoStageProps> = ({
             onClick={handleTogglePlayClick}
             disabled={!media}
             aria-label={isPlaying ? 'Pause playback' : 'Play video'}
-            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-md bg-zinc-100 text-zinc-900 hover:bg-white disabled:bg-zinc-800 disabled:text-zinc-500 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer mx-0.5"
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-md bg-[#FF6A1A] text-[#09090B] hover:bg-[#FF8040] disabled:bg-[#17171B] disabled:text-[#71717A] disabled:border disabled:border-[#232329] text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer mx-0.5"
           >
             {isPlaying ? (
               <>
@@ -464,7 +464,7 @@ export const VideoStage: React.FC<VideoStageProps> = ({
             disabled={!media}
             aria-label="Next frame"
             title="Next frame (+1f)"
-            className="p-1.5 rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-[#1B202B] disabled:opacity-40 transition-colors cursor-pointer"
+            className="p-1.5 rounded-md text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-[#1F1F24] disabled:opacity-40 transition-colors cursor-pointer"
           >
             <ChevronRight className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -477,7 +477,7 @@ export const VideoStage: React.FC<VideoStageProps> = ({
             disabled={!media}
             aria-label="Step forward 1 second"
             title="Forward 1s"
-            className="p-1.5 rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-[#1B202B] disabled:opacity-40 transition-colors cursor-pointer"
+            className="p-1.5 rounded-md text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-[#1F1F24] disabled:opacity-40 transition-colors cursor-pointer"
           >
             <RotateCw className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
@@ -491,8 +491,8 @@ export const VideoStage: React.FC<VideoStageProps> = ({
             title="Loop playback"
             className={`p-1.5 rounded-md transition-colors cursor-pointer disabled:opacity-40 ${
               isLooping
-                ? 'bg-blue-600/20 text-blue-300'
-                : 'text-zinc-400 hover:text-zinc-100 hover:bg-[#1B202B]'
+                ? 'bg-[#FF6A1A]/14 text-[#FF6A1A]'
+                : 'text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-[#1F1F24]'
             }`}
           >
             <Repeat className="w-3.5 h-3.5" aria-hidden="true" />
@@ -505,19 +505,19 @@ export const VideoStage: React.FC<VideoStageProps> = ({
           onClick={() => setShowFrames((f) => !f)}
           title="Click to switch between timecode and frame count"
           data-testid="transport-timecode"
-          className="font-mono-tabular text-xs text-zinc-200 select-none hover:text-blue-300 transition-colors cursor-pointer whitespace-nowrap"
+          className="font-mono-tabular text-xs text-[#F4F4F5] select-none hover:text-[#FF6A1A] transition-colors cursor-pointer whitespace-nowrap"
         >
           {showFrames ? (
             <>
               <span>Frame {currentFrameIdx}</span>
-              <span className="text-zinc-500 mx-1.5">/</span>
-              <span className="text-zinc-400">{durationInFrames}</span>
+              <span className="text-[#71717A] mx-1.5">/</span>
+              <span className="text-[#A1A1AA]">{durationInFrames}</span>
             </>
           ) : (
             <>
               <span>{formatTimecode(currentTime)}</span>
-              <span className="text-zinc-500 mx-1.5">/</span>
-              <span className="text-zinc-400">
+              <span className="text-[#71717A] mx-1.5">/</span>
+              <span className="text-[#A1A1AA]">
                 {formatTimecode(media?.durationSec ?? 0)}
               </span>
             </>
@@ -531,7 +531,7 @@ export const VideoStage: React.FC<VideoStageProps> = ({
             value={playbackRate}
             onChange={(e) => onPlaybackRateChange(Number(e.target.value))}
             disabled={!media}
-            className="bg-[#151922] border border-[#262D3B] text-zinc-200 text-[11px] font-mono-tabular rounded-md px-2 py-1 focus:outline-none focus:border-blue-500 cursor-pointer disabled:opacity-40"
+            className="bg-[#17171B] border border-[#303038] text-[#F4F4F5] text-[11px] font-mono-tabular rounded-md px-2 py-1 focus:outline-none focus:border-[#FF6A1A] cursor-pointer disabled:opacity-40"
           >
             <option value={0.5}>0.5x</option>
             <option value={0.75}>0.75x</option>
@@ -545,7 +545,7 @@ export const VideoStage: React.FC<VideoStageProps> = ({
             onClick={onToggleMute}
             disabled={!media}
             aria-label={isMuted ? 'Unmute audio' : 'Mute audio'}
-            className="p-1.5 rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-[#1B202B] disabled:opacity-40 transition-colors cursor-pointer"
+            className="p-1.5 rounded-md text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-[#1F1F24] disabled:opacity-40 transition-colors cursor-pointer"
           >
             {isMuted || volume === 0 ? (
               <VolumeX className="w-4 h-4" aria-hidden="true" />

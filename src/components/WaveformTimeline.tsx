@@ -59,11 +59,11 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
     if (!ctx) return;
     ctx.scale(dpr, dpr);
 
-    ctx.fillStyle = '#0B0E14';
+    ctx.fillStyle = '#09090B';
     ctx.fillRect(0, 0, width, height);
 
     if (!media) {
-      ctx.strokeStyle = '#1E2430';
+      ctx.strokeStyle = '#232329';
       ctx.beginPath();
       ctx.moveTo(0, height / 2);
       ctx.lineTo(width, height / 2);
@@ -75,14 +75,14 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
     for (const seg of media.speechSegments) {
       const sx = (seg.start / durationSec) * width;
       const sw = Math.max(2, ((seg.end - seg.start) / durationSec) * width);
-      ctx.fillStyle = 'rgba(59, 130, 246, 0.14)';
+      ctx.fillStyle = 'rgba(255, 106, 26, 0.14)';
       ctx.fillRect(sx, 0, sw, height);
-      ctx.fillStyle = 'rgba(59, 130, 246, 0.45)';
+      ctx.fillStyle = 'rgba(255, 106, 26, 0.55)';
       ctx.fillRect(sx, 0, sw, 2);
     }
 
     // Draw center hairline
-    ctx.strokeStyle = '#1C222E';
+    ctx.strokeStyle = '#232329';
     ctx.beginPath();
     ctx.moveTo(0, height / 2);
     ctx.lineTo(width, height / 2);
@@ -101,7 +101,7 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
       const y = (height - barH) / 2;
       const barTime = (i / barCount) * durationSec;
       ctx.fillStyle =
-        barTime <= currentTime ? '#60A5FA' : 'rgba(148, 163, 184, 0.42)';
+        barTime <= currentTime ? '#FF6A1A' : 'rgba(161, 161, 170, 0.34)';
       ctx.fillRect(x, y, barW, barH);
     }
   }, [media, durationSec, zoom, currentTime]);
@@ -180,14 +180,14 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
   return (
     <section
       aria-label="Waveform and caption timeline"
-      className="h-[192px] shrink-0 border-t border-[#222733] bg-[#0F1219] flex flex-col"
+      className="h-[192px] shrink-0 border-t border-[#232329] bg-[#111114] flex flex-col"
     >
       {/* Timeline Toolbar */}
-      <div className="h-9 px-4 border-b border-[#1E232E] flex items-center justify-between gap-4 shrink-0">
+      <div className="h-9 px-4 border-b border-[#232329] flex items-center justify-between gap-4 shrink-0">
         <div className="flex items-center gap-3 text-xs">
-          <span className="font-medium text-zinc-200">Timeline</span>
+          <span className="font-display font-bold text-[#F4F4F5]">Timeline</span>
           {media && (
-            <span className="text-[11px] text-zinc-400 font-mono-tabular">
+            <span className="text-[11px] text-[#A1A1AA] font-mono-tabular">
               {cues.length} cues · {media.speechSegments.length} voiceover spans
             </span>
           )}
@@ -200,7 +200,7 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
               onClick={() => setZoom(1)}
               aria-label="Fit timeline to view"
               title="Fit to view (1x)"
-              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] text-zinc-400 hover:text-zinc-100 hover:bg-[#1A1F2B] cursor-pointer"
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-[#1F1F24] cursor-pointer"
             >
               <Maximize2 className="w-3 h-3" aria-hidden="true" />
               Fit
@@ -211,11 +211,11 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
             onClick={() => setZoom((z) => Math.max(1, Number((z - 0.5).toFixed(1))))}
             disabled={zoom <= 1}
             aria-label="Zoom out timeline"
-            className="p-1 rounded text-zinc-400 hover:text-zinc-100 disabled:opacity-35 cursor-pointer"
+            className="p-1 rounded text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-[#1F1F24] disabled:opacity-35 cursor-pointer"
           >
             <ZoomOut className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
-          <span className="font-mono-tabular text-[11px] text-zinc-400 w-8 text-center">
+          <span className="font-mono-tabular text-[11px] text-[#A1A1AA] w-8 text-center">
             {zoom}x
           </span>
           <button
@@ -223,7 +223,7 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
             onClick={() => setZoom((z) => Math.min(4, Number((z + 0.5).toFixed(1))))}
             disabled={zoom >= 4}
             aria-label="Zoom in timeline"
-            className="p-1 rounded text-zinc-400 hover:text-zinc-100 disabled:opacity-35 cursor-pointer"
+            className="p-1 rounded text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-[#1F1F24] disabled:opacity-35 cursor-pointer"
           >
             <ZoomIn className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
@@ -233,7 +233,7 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
       {/* Scrollable Track Area */}
       <div className="flex-1 overflow-x-auto overflow-y-hidden relative">
         {!media ? (
-          <div className="h-full flex items-center justify-center text-xs text-zinc-500">
+          <div className="h-full flex items-center justify-center text-xs text-[#71717A]">
             Load a video or sample project to inspect the audio waveform and caption track.
           </div>
         ) : (
@@ -245,7 +245,7 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
           {/* Time Ruler */}
           <div
             onClick={handleRulerOrWaveClick}
-            className="h-6 border-b border-[#1C212C] bg-[#0B0E14] relative cursor-pointer"
+            className="h-6 border-b border-[#232329] bg-[#09090B] relative cursor-pointer"
           >
             {ticks.map((t) => (
               <div
@@ -253,10 +253,10 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
                 className="absolute top-0 bottom-0 flex flex-col justify-between pointer-events-none"
                 style={{ left: `${(t / durationSec) * 100}%` }}
               >
-                <span className="text-[10px] font-mono-tabular text-zinc-500 pl-1 pt-0.5">
+                <span className="text-[10px] font-mono-tabular text-[#71717A] pl-1 pt-0.5">
                   {formatTimecode(t).slice(0, 5)}
                 </span>
-                <div className="w-px h-1.5 bg-[#2A3140]" />
+                <div className="w-px h-1.5 bg-[#303038]" />
               </div>
             ))}
           </div>
@@ -264,13 +264,13 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
           {/* Acoustic Waveform Track */}
           <div
             onClick={handleRulerOrWaveClick}
-            className="h-14 border-b border-[#1C212C] relative cursor-pointer"
+            className="h-14 border-b border-[#232329] relative cursor-pointer"
           >
             <canvas ref={waveCanvasRef} className="block w-full h-full" />
           </div>
 
           {/* Draggable Caption Track */}
-          <div className="h-[66px] bg-[#0D1017] relative px-0 py-2">
+          <div className="h-[66px] bg-[#111114] relative px-0 py-2">
             {cues.map((cue) => {
               const leftPct = (cue.start / durationSec) * 100;
               const widthPct = Math.max(
@@ -308,10 +308,10 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
                   title={`${cue.text} (${formatTimecode(cue.start)} - ${formatTimecode(cue.end)})`}
                   className={`absolute top-2 bottom-2 rounded-md border flex items-center px-2 cursor-grab active:cursor-grabbing transition-colors overflow-hidden ${
                     isSelected
-                      ? 'bg-blue-600/30 border-blue-400 text-white z-10'
+                      ? 'bg-[#FF6A1A]/14 border-[#FF6A1A] text-[#F4F4F5] z-10'
                       : isCurrent
-                        ? 'bg-blue-600/20 border-blue-500/70 text-zinc-100'
-                        : 'bg-[#19202D] border-[#2C3547] text-zinc-200 hover:border-zinc-500'
+                        ? 'bg-[#FF6A1A]/10 border-[#FF6A1A]/60 text-[#F4F4F5]'
+                        : 'bg-[#17171B] border-[#303038] text-[#A1A1AA] hover:text-[#F4F4F5] hover:border-[#40404A]'
                   }`}
                 >
                   {/* Left Trim Handle */}
@@ -332,7 +332,7 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
                         durationSec,
                       };
                     }}
-                    className="absolute left-0 top-0 bottom-0 w-1.5 cursor-ew-resize hover:bg-blue-400/70"
+                    className="absolute left-0 top-0 bottom-0 w-1.5 cursor-ew-resize hover:bg-[#FF6A1A]/75"
                   />
 
                   <span className="text-[11px] font-medium truncate pointer-events-none">
@@ -357,7 +357,7 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
                         durationSec,
                       };
                     }}
-                    className="absolute right-0 top-0 bottom-0 w-1.5 cursor-ew-resize hover:bg-blue-400/70"
+                    className="absolute right-0 top-0 bottom-0 w-1.5 cursor-ew-resize hover:bg-[#FF6A1A]/75"
                   />
                 </div>
               );
@@ -366,10 +366,10 @@ export const WaveformTimeline: React.FC<WaveformTimelineProps> = ({
 
           {/* Playhead Vertical Line */}
           <div
-            className="absolute top-0 bottom-0 w-px bg-blue-400 pointer-events-none z-20"
+            className="absolute top-0 bottom-0 w-px bg-[#FF6A1A] pointer-events-none z-20"
             style={{ left: `${playheadPct}%` }}
           >
-            <div className="w-2.5 h-2.5 -ml-[4.5px] bg-blue-400 rotate-45 -mt-1 rounded-[1px]" />
+            <div className="w-2.5 h-2.5 -ml-[4.5px] bg-[#FF6A1A] rotate-45 -mt-1 rounded-[1px]" />
           </div>
         </div>
         )}

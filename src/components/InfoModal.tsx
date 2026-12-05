@@ -11,7 +11,7 @@ export const InfoModal: React.FC<InfoModalProps> = ({ tab, onClose }) => {
   if (!tab) return null;
 
   const titles: Record<Exclude<InfoModalTab, null>, string> = {
-    engine: 'How Cadence Sync & Remotion Engine Works',
+    engine: 'How PopCap Sync & Remotion Engine Works',
     shortcuts: 'Keyboard Shortcuts',
     guide: 'Voiceover & Export Quality Guide',
   };
@@ -23,11 +23,11 @@ export const InfoModal: React.FC<InfoModalProps> = ({ tab, onClose }) => {
       aria-labelledby="info-modal-title"
       className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4"
     >
-      <div className="w-full max-w-lg rounded-xl bg-[#11141B] border border-[#272E3D] overflow-hidden">
-        <div className="px-5 py-4 border-b border-[#1E232E] flex items-center justify-between">
+      <div className="w-full max-w-lg rounded-xl bg-[#111114] border border-[#232329] overflow-hidden">
+        <div className="px-5 py-4 border-b border-[#232329] flex items-center justify-between">
           <h2
             id="info-modal-title"
-            className="font-display text-base font-semibold text-zinc-100"
+            className="font-display text-base font-bold text-[#F4F4F5]"
           >
             {titles[tab]}
           </h2>
@@ -35,23 +35,23 @@ export const InfoModal: React.FC<InfoModalProps> = ({ tab, onClose }) => {
             type="button"
             onClick={onClose}
             aria-label="Close dialog"
-            className="p-1.5 rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-[#1C222E] cursor-pointer"
+            className="p-1.5 rounded-md text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-[#1F1F24] cursor-pointer"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 
-        <div className="p-5 text-xs text-zinc-300 leading-relaxed space-y-3">
+        <div className="p-5 text-xs text-[#A1A1AA] leading-relaxed space-y-3">
           {tab === 'engine' && (
             <>
               <p>
-                Cadence runs 100% locally in your browser using open-source
+                PopCap runs 100% locally in your browser using open-source
                 audio signal processing, optional on-device speech recognition,
                 and Remotion motion rendering:
               </p>
-              <ol className="list-decimal pl-4 space-y-2 text-zinc-300">
+              <ol className="list-decimal pl-4 space-y-2 text-[#A1A1AA]">
                 <li>
-                  <strong className="text-zinc-100">
+                  <strong className="text-[#F4F4F5]">
                     Free Local Speech Recognition (Optional):
                   </strong>{' '}
                   Click <em>Auto-Transcribe</em> to run quantized Whisper (~40 MB
@@ -59,7 +59,7 @@ export const InfoModal: React.FC<InfoModalProps> = ({ tab, onClose }) => {
                   keys or paid servers.
                 </li>
                 <li>
-                  <strong className="text-zinc-100">
+                  <strong className="text-[#F4F4F5]">
                     Acoustic Voice Activity Detection &amp; DP Alignment:
                   </strong>{' '}
                   Web Audio API extracts a 10ms RMS + flux envelope, aligns
@@ -67,11 +67,11 @@ export const InfoModal: React.FC<InfoModalProps> = ({ tab, onClose }) => {
                   syllables and punctuation pauses.
                 </li>
                 <li>
-                  <strong className="text-zinc-100">
+                  <strong className="text-[#F4F4F5]">
                     Remotion Player &amp; Motion Engine:
                   </strong>{' '}
-                  Open-source Remotion (<code className="text-zinc-200">@remotion/player</code> &amp;{' '}
-                  <code className="text-zinc-200">@remotion/captions</code>) drives
+                  Open-source Remotion (<code className="text-[#FF6A1A]">@remotion/player</code> &amp;{' '}
+                  <code className="text-[#FF6A1A]">@remotion/captions</code>) drives
                   frame-accurate spring animations, TikTok pill highlights, top
                   progress bars, and audio spectrum overlays.
                 </li>
@@ -80,7 +80,7 @@ export const InfoModal: React.FC<InfoModalProps> = ({ tab, onClose }) => {
           )}
 
           {tab === 'shortcuts' && (
-            <div className="divide-y divide-[#1E232E]">
+            <div className="divide-y divide-[#232329]">
               {[
                 ['Space', 'Play / Pause Remotion player'],
                 ['Left / Right Arrow', 'Seek backward / forward 1 second'],
@@ -92,8 +92,8 @@ export const InfoModal: React.FC<InfoModalProps> = ({ tab, onClose }) => {
                   key={key}
                   className="py-2.5 flex items-center justify-between gap-4"
                 >
-                  <span className="text-zinc-300">{desc}</span>
-                  <kbd className="px-2 py-1 rounded bg-[#0A0C10] border border-[#282F3E] font-mono-tabular text-[11px] text-zinc-100 whitespace-nowrap">
+                  <span className="text-[#A1A1AA]">{desc}</span>
+                  <kbd className="px-2 py-1 rounded bg-[#09090B] border border-[#303038] font-mono-tabular text-[11px] text-[#F4F4F5] whitespace-nowrap">
                     {key}
                   </kbd>
                 </div>
@@ -102,25 +102,25 @@ export const InfoModal: React.FC<InfoModalProps> = ({ tab, onClose }) => {
           )}
 
           {tab === 'guide' && (
-            <ul className="list-disc pl-4 space-y-2 text-zinc-300">
+            <ul className="list-disc pl-4 space-y-2 text-[#A1A1AA]">
               <li>
-                Upload videos up to <strong className="text-zinc-100">1:30 (90 seconds)</strong>{' '}
+                Upload videos up to <strong className="text-[#F4F4F5]">1:30 (90 seconds)</strong>{' '}
                 or select any 90-second window from longer clips.
               </li>
               <li>
-                Paste your narration script, click <strong className="text-zinc-100">Auto-Transcribe</strong>{' '}
-                to generate a timestamped draft, or click <strong className="text-zinc-100">Timed Slots</strong>{' '}
+                Paste your narration script, click <strong className="text-[#F4F4F5]">Auto-Transcribe</strong>{' '}
+                to generate a timestamped draft, or click <strong className="text-[#F4F4F5]">Timed Slots</strong>{' '}
                 for 0 MB instant cue boxes.
               </li>
               <li>
-                Try <strong className="text-zinc-100">TikTok Pill Pop</strong> or{' '}
-                <strong className="text-zinc-100">Word Highlight</strong> in Style
+                Try <strong className="text-[#F4F4F5]">TikTok Pill Pop</strong> or{' '}
+                <strong className="text-[#F4F4F5]">Word Highlight</strong> in Style
                 &amp; Motion, and click any word chip under a selected cue to
                 scrub directly to that spoken word.
               </li>
               <li>
-                When exporting video, choose <strong className="text-zinc-100">1080p Full HD</strong>{' '}
-                and <strong className="text-zinc-100">60 fps</strong> at 8–14 Mbps
+                When exporting video, choose <strong className="text-[#F4F4F5]">1080p Full HD</strong>{' '}
+                and <strong className="text-[#F4F4F5]">60 fps</strong> at 8–14 Mbps
                 for crisp social and YouTube uploads.
               </li>
             </ul>

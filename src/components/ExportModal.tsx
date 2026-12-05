@@ -84,7 +84,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
   if (!isOpen) return null;
 
-  const baseName = (media?.name || 'cadence-captions')
+  const baseName = (media?.name || 'popcap-captions')
     .replace(/\.[^.]+$/, '')
     .replace(/[^a-zA-Z0-9_-]+/g, '_')
     .toLowerCase();
@@ -135,11 +135,11 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       aria-labelledby="export-modal-title"
       className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4"
     >
-      <div className="w-full max-w-xl rounded-xl bg-[#11141B] border border-[#272E3D] overflow-hidden max-h-[92vh] flex flex-col">
-        <div className="px-5 py-4 border-b border-[#1E232E] flex items-center justify-between shrink-0">
+      <div className="w-full max-w-xl rounded-xl bg-[#111114] border border-[#232329] overflow-hidden max-h-[92vh] flex flex-col">
+        <div className="px-5 py-4 border-b border-[#232329] flex items-center justify-between shrink-0">
           <h2
             id="export-modal-title"
-            className="font-display text-base font-semibold text-zinc-100"
+            className="font-display text-base font-bold text-[#F4F4F5]"
           >
             Export Captions &amp; Video
           </h2>
@@ -150,7 +150,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               onClose();
             }}
             aria-label="Close export dialog"
-            className="p-1.5 rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-[#1C222E] cursor-pointer"
+            className="p-1.5 rounded-md text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-[#1F1F24] cursor-pointer"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -160,17 +160,17 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           {/* Subtitle File Downloads */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-zinc-200">
+              <span className="font-display text-xs font-bold text-[#F4F4F5]">
                 Subtitle Track Files
               </span>
-              <div className="inline-flex items-center p-0.5 rounded-md bg-[#0B0D12] border border-[#222733]">
+              <div className="inline-flex items-center p-0.5 rounded-md bg-[#09090B] border border-[#232329]">
                 <button
                   type="button"
                   onClick={() => setPreviewFormat('srt')}
                   className={`px-2.5 py-0.5 text-[11px] font-medium rounded cursor-pointer ${
                     previewFormat === 'srt'
-                      ? 'bg-[#1D2330] text-zinc-100'
-                      : 'text-zinc-400'
+                      ? 'bg-[#1F1F24] text-[#F4F4F5]'
+                      : 'text-[#71717A] hover:text-[#A1A1AA]'
                   }`}
                 >
                   .SRT
@@ -180,8 +180,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                   onClick={() => setPreviewFormat('vtt')}
                   className={`px-2.5 py-0.5 text-[11px] font-medium rounded cursor-pointer ${
                     previewFormat === 'vtt'
-                      ? 'bg-[#1D2330] text-zinc-100'
-                      : 'text-zinc-400'
+                      ? 'bg-[#1F1F24] text-[#F4F4F5]'
+                      : 'text-[#71717A] hover:text-[#A1A1AA]'
                   }`}
                 >
                   .VTT
@@ -189,7 +189,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               </div>
             </div>
 
-            <pre className="h-32 overflow-y-auto rounded-lg bg-[#090B10] border border-[#212633] p-3 text-[11px] font-mono-tabular text-zinc-300 leading-relaxed whitespace-pre-wrap">
+            <pre className="h-32 overflow-y-auto rounded-lg bg-[#09090B] border border-[#232329] p-3 text-[11px] font-mono-tabular text-[#A1A1AA] leading-relaxed whitespace-pre-wrap">
               {previewText || 'No captions available.'}
             </pre>
 
@@ -203,9 +203,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                     'text/plain;charset=utf-8'
                   )
                 }
-                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-[#191E2A] hover:bg-[#222939] text-zinc-100 border border-[#2B3345] cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-[#17171B] hover:bg-[#1F1F24] text-[#F4F4F5] border border-[#303038] cursor-pointer whitespace-nowrap"
               >
-                <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                <Download className="w-3.5 h-3.5 text-[#FF6A1A]" aria-hidden="true" />
                 Download .SRT
               </button>
               <button
@@ -217,9 +217,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                     'text/vtt;charset=utf-8'
                   )
                 }
-                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-[#191E2A] hover:bg-[#222939] text-zinc-100 border border-[#2B3345] cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-[#17171B] hover:bg-[#1F1F24] text-[#F4F4F5] border border-[#303038] cursor-pointer whitespace-nowrap"
               >
-                <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                <Download className="w-3.5 h-3.5 text-[#FF6A1A]" aria-hidden="true" />
                 Download .VTT
               </button>
               <button
@@ -231,22 +231,22 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                     'application/json'
                   )
                 }
-                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-[#191E2A] hover:bg-[#222939] text-zinc-100 border border-[#2B3345] cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-[#17171B] hover:bg-[#1F1F24] text-[#F4F4F5] border border-[#303038] cursor-pointer whitespace-nowrap"
               >
-                <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                <Download className="w-3.5 h-3.5 text-[#FF6A1A]" aria-hidden="true" />
                 Word JSON
               </button>
             </div>
           </div>
 
           {/* Burned-In Video Export & Quality Settings */}
-          <div className="pt-4 border-t border-[#1E232E] space-y-3.5">
+          <div className="pt-4 border-t border-[#232329] space-y-3.5">
             <div className="flex items-center justify-between gap-2">
               <div>
-                <h3 className="text-xs font-semibold text-zinc-200">
+                <h3 className="font-display text-xs font-bold text-[#F4F4F5]">
                   Burned-In Video Quality
                 </h3>
-                <p className="text-[11px] text-zinc-400 mt-0.5 font-mono-tabular">
+                <p className="text-[11px] text-[#A1A1AA] mt-0.5 font-mono-tabular">
                   Output: {targetDims.width}×{targetDims.height} · {quality.fps}fps ·{' '}
                   {quality.bitrateMbps} Mbps · {aspectMode}
                 </p>
@@ -257,7 +257,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               <div>
                 <label
                   htmlFor="export-resolution"
-                  className="block text-[11px] text-zinc-400 mb-1"
+                  className="block text-[11px] text-[#A1A1AA] mb-1"
                 >
                   Resolution
                 </label>
@@ -271,7 +271,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                       resolution: e.target.value as ExportResolution,
                     }))
                   }
-                  className="w-full bg-[#0C0E14] border border-[#252B38] rounded-md px-2.5 py-1.5 text-xs text-zinc-100 focus:outline-none focus:border-blue-500"
+                  className="w-full bg-[#09090B] border border-[#303038] rounded-md px-2.5 py-1.5 text-xs text-[#F4F4F5] focus:outline-none focus:border-[#FF6A1A]"
                 >
                   <option value="720p">720p HD (Fast)</option>
                   <option value="1080p">1080p Full HD</option>
@@ -282,7 +282,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               <div>
                 <label
                   htmlFor="export-fps"
-                  className="block text-[11px] text-zinc-400 mb-1"
+                  className="block text-[11px] text-[#A1A1AA] mb-1"
                 >
                   Frame Rate
                 </label>
@@ -296,7 +296,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                       fps: Number(e.target.value) as ExportFps,
                     }))
                   }
-                  className="w-full bg-[#0C0E14] border border-[#252B38] rounded-md px-2.5 py-1.5 text-xs text-zinc-100 focus:outline-none focus:border-blue-500"
+                  className="w-full bg-[#09090B] border border-[#303038] rounded-md px-2.5 py-1.5 text-xs text-[#F4F4F5] focus:outline-none focus:border-[#FF6A1A]"
                 >
                   <option value={30}>30 fps (Standard)</option>
                   <option value={60}>60 fps (Ultra Smooth)</option>
@@ -306,7 +306,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               <div>
                 <label
                   htmlFor="export-bitrate"
-                  className="block text-[11px] text-zinc-400 mb-1"
+                  className="block text-[11px] text-[#A1A1AA] mb-1"
                 >
                   Video Bitrate
                 </label>
@@ -320,7 +320,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                       bitrateMbps: Number(e.target.value) as ExportBitrateMbps,
                     }))
                   }
-                  className="w-full bg-[#0C0E14] border border-[#252B38] rounded-md px-2.5 py-1.5 text-xs text-zinc-100 focus:outline-none focus:border-blue-500"
+                  className="w-full bg-[#09090B] border border-[#303038] rounded-md px-2.5 py-1.5 text-xs text-[#F4F4F5] focus:outline-none focus:border-[#FF6A1A]"
                 >
                   <option value={4}>Standard (4 Mbps)</option>
                   <option value={8}>High (8 Mbps)</option>
@@ -331,7 +331,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               <div>
                 <label
                   htmlFor="export-format"
-                  className="block text-[11px] text-zinc-400 mb-1"
+                  className="block text-[11px] text-[#A1A1AA] mb-1"
                 >
                   Container Format
                 </label>
@@ -345,7 +345,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                       format: e.target.value as ExportContainerFormat,
                     }))
                   }
-                  className="w-full bg-[#0C0E14] border border-[#252B38] rounded-md px-2.5 py-1.5 text-xs text-zinc-100 focus:outline-none focus:border-blue-500"
+                  className="w-full bg-[#09090B] border border-[#303038] rounded-md px-2.5 py-1.5 text-xs text-[#F4F4F5] focus:outline-none focus:border-[#FF6A1A]"
                 >
                   <option value="webm">.WebM (VP9 + Opus)</option>
                   <option value="mp4" disabled={!mp4Supported}>
@@ -359,13 +359,13 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
             {isRendering && (
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-[11px] font-mono-tabular text-zinc-300">
+                <div className="flex items-center justify-between text-[11px] font-mono-tabular text-[#A1A1AA]">
                   <span>Rendering {targetDims.width}×{targetDims.height} frames...</span>
-                  <span>{Math.round(renderProgress * 100)}%</span>
+                  <span className="text-[#F4F4F5]">{Math.round(renderProgress * 100)}%</span>
                 </div>
-                <div className="h-1.5 w-full rounded-full bg-[#1C212D] overflow-hidden">
+                <div className="h-1.5 w-full rounded-full bg-[#1F1F24] overflow-hidden">
                   <div
-                    className="h-full bg-blue-500 transition-all"
+                    className="h-full bg-[#FF6A1A] transition-all"
                     style={{ width: `${Math.round(renderProgress * 100)}%` }}
                   />
                 </div>
@@ -373,7 +373,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             )}
 
             {renderError && (
-              <p className="text-xs text-red-400">{renderError}</p>
+              <p className="text-xs text-[#F87171]">{renderError}</p>
             )}
 
             <div className="flex items-center justify-end gap-2">
@@ -381,7 +381,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 <button
                   type="button"
                   onClick={() => abortRef.current?.abort()}
-                  className="px-4 py-2 rounded-lg text-xs font-medium bg-zinc-800 hover:bg-zinc-700 text-zinc-200 cursor-pointer"
+                  className="px-4 py-2 rounded-lg text-xs font-medium bg-[#17171B] hover:bg-[#1F1F24] text-[#F87171] border border-[#303038] cursor-pointer"
                 >
                   Cancel Render
                 </button>
@@ -390,7 +390,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                   type="button"
                   onClick={handleRenderVideo}
                   disabled={!media || cues.length === 0}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white disabled:bg-zinc-800 disabled:text-zinc-500 cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold bg-[#FF6A1A] hover:bg-[#FF8040] text-[#09090B] disabled:bg-[#17171B] disabled:text-[#71717A] disabled:border disabled:border-[#232329] cursor-pointer whitespace-nowrap"
                 >
                   <Film className="w-3.5 h-3.5" aria-hidden="true" />
                   Render &amp; Download Video

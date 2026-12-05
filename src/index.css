@@ -2,16 +2,32 @@
 
 @layer base {
   :root {
-    --font-display: 'Outfit', system-ui, -apple-system, sans-serif;
-    --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-display: 'InterDisplay', 'Inter Display', 'Inter', system-ui, -apple-system, sans-serif;
+    --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+    --color-bg: #09090B;
+    --color-surface: #111114;
+    --color-surface-2: #17171B;
+    --color-surface-3: #1F1F24;
+    --color-line: #232329;
+    --color-line-2: #303038;
+    --color-text: #F4F4F5;
+    --color-text-2: #A1A1AA;
+    --color-text-3: #71717A;
+    --color-accent: #FF6A1A;
+    --color-accent-hover: #FF8040;
+    --color-accent-soft: rgba(255, 106, 26, 0.14);
+    --color-success: #34D399;
+    --color-warning: #FBBF24;
+    --color-error: #F87171;
   }
 
   html,
   body {
     font-family: var(--font-sans);
-    background-color: #0b0d12;
-    color: #f4f5f7;
+    background-color: #09090B;
+    color: #F4F4F5;
     overflow-x: hidden;
   }
 
@@ -20,6 +36,7 @@
   h3,
   .font-display {
     font-family: var(--font-display);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
   .font-mono-tabular {
@@ -28,7 +45,7 @@
   }
 }
 
-/* Subtle studio scrollbars */
+/* Subtle PopCap studio scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -39,12 +56,12 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #272c38;
+  background: #232329;
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #384052;
+  background: #303038;
 }
 
 /* Crisp studio range sliders */
@@ -58,27 +75,28 @@ input[type='range'].studio-slider {
 input[type='range'].studio-slider::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 2px;
-  background: #252a36;
+  background: #232329;
 }
 
 input[type='range'].studio-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 12px;
-  height: 12px;
+  width: 13px;
+  height: 13px;
   border-radius: 9999px;
-  background: #3b82f6;
-  border: 2px solid #0b0d12;
-  margin-top: -4px;
-  transition: transform 0.12s ease;
+  background: #FF6A1A;
+  border: 2px solid #09090B;
+  margin-top: -4.5px;
+  transition: transform 0.14s ease, background-color 0.14s ease;
 }
 
 input[type='range'].studio-slider::-webkit-slider-thumb:hover {
-  transform: scale(1.18);
+  background: #FF8040;
+  transform: scale(1.16);
 }
 
 input[type='range'].studio-slider:focus-visible {
-  outline: 2px solid #3b82f6;
+  outline: 2px solid #FF6A1A;
   outline-offset: 2px;
   border-radius: 4px;
 }
